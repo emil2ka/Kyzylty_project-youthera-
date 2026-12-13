@@ -1,1 +1,0 @@
-# Kyzylty_project-youthera-

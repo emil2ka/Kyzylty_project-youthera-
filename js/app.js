@@ -204,6 +204,10 @@ function budgetPage(s){
       ${Object.keys(state.edits).length?button('reset',icon('arrows-clockwise')+t('Сбросить|Тазарту'),'quiet'):''}</div>
     </div>
     <div class="grid cities">${['k','a'].map(c=>costs(c,s)).join('')}</div>
+    <div class="rentReference">
+      ${button('rates',icon('house')+t('Сравнить аренду по площади|Ауданы бойынша жалдау ақысын салыстыру')+icon('caret-right'),'link')}
+      <small>${t('Бюро национальной статистики · ноябрь 2026|Ұлттық статистика бюросы · 2026 жылғы қараша')}</small>
+    </div>
     <div class="grid bottomGrid">${threshold(s)}
       <div class="card invite">
         ${art(current().art)}
@@ -248,30 +252,10 @@ function practice(s){
     </div>
   </section>`;
 }
-// The local catalog is authoritative offline. Never accept external hosts or HTML.
-let livePrograms=null;
-async function refreshPrograms(){
-  if(location.protocol!=='https:'||!navigator.onLine||!location.hostname.endsWith('.vercel.app'))return;
-  try{
-    const res=await fetch('/api/directory',{signal:AbortSignal.timeout(4800)});
-    if(!res.ok)return;
-    const {programs}=await res.json();
-    if(!Array.isArray(programs))return;
-    const entries=new Map();
-    for(const row of programs){
-      if(!careers.some(c=>c.id===row?.career)||!/^[-a-z0-9]{1,100}$/.test(row.slug)||
-         ![row.title_ru,row.title_kk,row.code].every(v=>typeof v==='string'&&/^[\p{L}\p{N} .(),-]{1,100}$/u.test(v)))continue;
-      entries.set(row.career,[row.code,row.title_ru+'|'+row.title_kk,row.slug]);
-    }
-    livePrograms=entries;
-    const list=main.querySelector('aside.programs');
-    if(list)list.outerHTML=sources();
-  }catch{/* Keep the local catalog. */}
-}
 function sources(){
   const center=`https://www.enbek.kz/${state.lang}/zaniatost/czn-contacts/02/02400/show`;
   const uni=`https://shokan.edu.kz/${state.lang}/`;
-  const program=livePrograms?livePrograms.get(current().id):current().program;
+  const program=current().program;
   const hh = 'https://kokshetau.hh.kz/search/vacancy?text='+encodeURIComponent(job().name.ru.split(' / ')[0]);
   return `<aside class="stack programs">
     <section class="card local">
@@ -312,7 +296,7 @@ function printablePlan(){
     <div class="grid">${['k','a'].map(c=>`<div class="${c}"><h2>${city(c)}</h2>${sum(left(s,c))}
     <p>${money(s[c].salary)} − ${money(s[c].rent)} − ${money(s[c].transport)}</p></div>`).join('')}</div>
     <h3>${more(s)}</h3>
-    <p>${t('Зарплата на руки за вычетом аренды и проезда. Еда и другие расходы не учтены. Суммы учебные или введены вручную.|Таза жалақыдан жалдау және жол ақысы шегерілді. Тамақ пен өзге шығындар есептелмеді. Сомалар шартты немесе қолмен енгізілген.')}</p>
+    <p>${t('Зарплата на руки за вычетом аренды и проезда. Еда и другие расходы не учтены. Начальные суммы учебные. Аренду можно оценить по ставкам БНС за ноябрь 2026 года.|Таза жалақыдан жалдау және жол ақысы шегерілді. Тамақ пен өзге шығындар есептелмеді. Бастапқы сомалар шартты. Жалға алу құнын 2026 жылғы қарашадағы ҰСБ дерегі бойынша есептеуге болады.')}</p>
     <h2>${t('Мой следующий шаг|Келесі қадамым')}</h2>
     ${job().paths.map(step=>`<p>${step[state.lang]}</p>`).join('')}
     ${earned.has(current().id)?`<h3>${icon('check-circle')} ${t(current().skill)}</h3>`:''}
@@ -444,6 +428,30 @@ function getEdits(){
   preview.textContent=`${money(b.salary)} − ${money(b.rent)} − ${money(b.transport)} = ${money(calcLeft(b.salary,b.rent,b.transport))}`;
   return data;
 }
+function compareRates(){
+  const rates=DATA.rentalRates;
+  openModal(t('Аренда по площади|Ауданға қарай жалдау ақысы'),`<form id="rates">
+    <p>${t('Сравни одинаковую площадь в двух городах. Берём среднюю плату за 1 м² благоустроенного жилья в ноябре 2026 года.|Екі қаладағы ауданы бірдей баспананы салыстыр. 2026 жылғы қарашадағы абаттандырылған тұрғын үйдің 1 м² үшін орташа жалдау ақысын қолданамыз.')}</p>
+    <label class="areaControl"><span class="spread">${t('Площадь квартиры|Пәтер ауданы')} <output id="areaValue" for="area"></output></span>
+      <input name="area" id="area" type="range" min="20" max="90" step="1" value="35"></label>
+    <div class="rentEstimates">${['k','a'].map(c=>`<div class="spread"><span><b>${city(c)}</b><small>${money(rates[cityID(c)])} / м²</small></span><strong id="estimate-${c}"></strong></div>`).join('')}</div>
+    <p class="hint">${t('Это оценка за месяц. Цена конкретной квартиры зависит от района и состояния. Обновим полную аренду в обоих городах для всех профессий и лет. Твоя доля останется прежней.|Бұл айлық есеп. Нақты баға аудан мен үйдің жағдайына байланысты. Екі қалада да барлық мамандық пен жыл үшін толық жалдау ақысы өзгереді. Сенің үлесің сақталады.')}</p>
+    ${link(rates.source,t('БНС Казахстана, таблица 2 (XLSX)|ҚР ҰСБ, 2-кесте (XLSX)'))}
+    <div class="actions"><button class="btn primary" type="submit">${t('Применить к бюджету|Бюджетке қолдану')}</button>${button('close',t('Отмена|Бас тарту'))}</div>
+  </form>`);
+  updateEstimates();
+}
+function updateEstimates(){
+  const area=Number($('#area').value);
+  $('#areaValue').textContent=area+' м²';
+  const edits={...state.edits};
+  for(const c of ['k','a']){
+    const key=cityID(c), rent=area*DATA.rentalRates[key];
+    $('#estimate-'+c).textContent=money(rent);
+    edits[key]={...edits[key],rent};
+  }
+  return edits;
+}
 function about(){
   openModal(t('Как считаем|Қалай есептейміз'),`<div class="explain">
     <p>${t('Учебный пример для старшеклассников. Все исходные суммы условные. Вакансии и цены с сайтов автоматически не подгружаются.|Жоғары сынып оқушыларына арналған мысал. Барлық бастапқы сома шартты. Сайттардан бос жұмыс орындары мен бағалар автоматты түрде жүктелмейді.')}</p>
@@ -538,6 +546,12 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='edit'){
     const changes=getEdits();
     if(changes){modal.close();update(e.target.dataset.city,changes);}
+  }else if(e.target.id==='rates'){
+    const edits=updateEstimates();
+    modal.close();undo=state.edits;state.edits=edits;
+    if(JSON.stringify(calc())!==JSON.stringify(simulation(DATA,current(),state.year,undo)))award('budget');
+    draw();$('#live').textContent=more(calc());
+    $('[data-rates]').focus({preventScroll:true});
   }else if(e.target.id==='remind'){
     calendar(e.target.elements.day.value);
     modal.close();
@@ -547,6 +561,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('input',e=>{
   if(e.target.matches('[data-slider]'))moveYear(Number(e.target.value));
   if(e.target.closest('#edit'))getEdits();
+  if(e.target.id==='area')updateEstimates();
   if(e.target.id==='own'){state.drafts[current().id]=e.target.value;refreshLetter();}
 });
 document.addEventListener('click', async e=>{
@@ -593,6 +608,7 @@ document.addEventListener('click', async e=>{
   else if('undo' in d){state.edits=undo;undo=null;draw();}
   else if('reset' in d){undo=state.edits;state.edits={};draw();}
   else if('info' in d)about();
+  else if('rates' in d)compareRates();
   else if('answer' in d){
     state.choice=Number(d.answer);
     if(state.choice===current().answer)award(current().id);
@@ -629,7 +645,6 @@ modal.addEventListener('click',e=>{
 window.addEventListener('popstate',()=>go(Math.max(0,pages.indexOf(location.hash.slice(1))),true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer){stop();draw();}});
 draw();
-refreshPrograms();
 if(location.hash==='#install'){
   history.replaceState(null,'','#start');
   if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){

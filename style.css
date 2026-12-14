@@ -260,6 +260,18 @@ small,.muted,.hint{color:var(--muted);font-size:13px}
 .bottomSum{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;font-weight:650;color:var(--deep);font-size:15px}
 .bottomSum .number{font-size:36px}.bottomSum .large{font-size:27px}
 .loss{color:var(--brick)}
+.rentReference{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;padding:10px 4px 0}
+.rentReference .link{min-width:0;max-width:100%;white-space:normal}
+.rentReference .icon{flex-shrink:0}
+#rates{display:grid;gap:15px}
+#rates .areaControl{display:grid;gap:8px;font-weight:650}
+#rates #area{width:100%;padding:0;height:36px;accent-color:var(--teal);margin:0;cursor:pointer}
+#areaValue{font-size:22px;font-weight:750;color:var(--jade)}
+.rentEstimates{background:var(--soft);padding:0 16px;border-radius:20px}
+.rentEstimates .spread{padding:14px 0;flex-wrap:wrap}
+.rentEstimates .spread+.spread{border-top:1px solid var(--line)}
+.rentEstimates small{display:block;margin-top:3px}
+.rentEstimates strong{font-family:var(--tight);font-size:22px;letter-spacing:-.035em}
 .bottomGrid{grid-template-columns:1.6fr 1fr;margin:20px 0}
 .threshold p{margin:12px 0 16px;font-size:14px}
 .threshold .art{width:60px;height:60px}

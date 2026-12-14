@@ -23,7 +23,7 @@ final class YearlineViewController: UIViewController, WKNavigationDelegate, WKUI
     private let fallback = Bundle.main.url(forResource: "Yearline", withExtension: "html")!
     private var web: WKWebView!
     private var showingFallback = false
-    private let allowedHosts = ["www.enbek.kz", "shokan.edu.kz", "kokshetau.hh.kz"]
+    private let allowedHosts = ["www.enbek.kz", "shokan.edu.kz", "kokshetau.hh.kz", "stat.gov.kz"]
 
     override func viewDidLoad() {
         super.viewDidLoad()

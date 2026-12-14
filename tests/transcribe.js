@@ -1,8 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
 const transcribe=require('../api/transcribe');
-delete process.env.SUPABASE_URL;
-delete process.env.SUPABASE_SECRET_KEY;
 process.env.OPENROUTER_API_KEY='test-router';
 process.env.XAI_API_KEY='test-xai';
 const body={pcm:Buffer.alloc(32000,4).toString('base64'),lang:'ru'};

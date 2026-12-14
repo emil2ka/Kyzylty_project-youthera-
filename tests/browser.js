@@ -64,6 +64,18 @@ async function flow(browser,source,width,height){
   await layout(p,width+' budget');
   assert.match(await get('.threshold p'),/372 000 ₸/);
   assert.match(await get('.threshold p'),/188 000 ₸/);
+  await click('[data-rates]');
+  assert.equal(await get('#estimate-k'),'135 485 ₸');
+  assert.equal(await get('#estimate-a'),'219 835 ₸');
+  await p.fill('#area','40');
+  assert.equal(await get('#estimate-k'),'154 840 ₸');
+  assert.equal(await get('#estimate-a'),'251 240 ₸');
+  await click('#rates [type=submit]');
+  assert.equal(await get('.k .bottomSum .number'),'87 160 ₸');
+  assert.equal(await get('.a .bottomSum .number'),'58 760 ₸');
+  await click('[data-undo]');
+  assert.equal(await get('.k .bottomSum .number'),'122 000 ₸');
+  assert.equal(await get('.a .bottomSum .number'),'70 000 ₸');
   await click('[data-match]');
   assert.match(await get('.threshold h2'),/поровну/);
   await click('[data-undo]');

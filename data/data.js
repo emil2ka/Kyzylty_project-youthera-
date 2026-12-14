@@ -8,6 +8,11 @@
 // Почему .js, а не .json: так сайт открывается двойным щелчком по index.html даже без интернета и сервера.
 
 var DATA = {
+  // BNS, November 2026, sheet 2, D12 and D5. Separate from the starting examples.
+  rentalRates: {
+    source:'https://stat.gov.kz/api/iblock/element/358660/file/ru/',
+    month:'2026-11', kokshetau:3871, astana:6281
+  },
   cities: {
     kokshetau: {
       name: { ru: 'Кокшетау', kk: 'Көкшетау' },

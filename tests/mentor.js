@@ -3,7 +3,6 @@ const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const handler=require('../api/mentor');
-const directory=require('../api/directory');
 const {erlanClips}=vm.runInNewContext(readFileSync('assets/mentor/clips.js','utf8')+'\n;({erlanClips})');
 for(const name of ['first','intro','result','rent'])for(const lang of ['ru','kk']){
   const id=`${name}-${lang}`;
@@ -25,8 +24,6 @@ async function api(overrides={},custom={}){
 }
 async function run(){
   // Never use real credentials or network in these tests.
-  delete process.env.SUPABASE_URL;
-  delete process.env.SUPABASE_SECRET_KEY;
   process.env.OPENROUTER_API_KEY='test-only';
   process.env.XAI_API_KEY='test-only';
   const calls=[];
@@ -34,8 +31,6 @@ async function run(){
     calls.push([url,opts.body&&JSON.parse(opts.body)]);
     if(url.includes('openrouter.ai'))return Response.json({choices:[{message:{content:'Начни с расписания.',reasoning:'private'}}]});
     if(url.includes('api.x.ai'))return Response.json({content_type:'audio/mpeg',audio:'AA==',duration:1,audio_timestamps:{graph_chars:['Н'],graph_times:[[0,.04]]}});
-    if(url.includes('yearline_turn'))return Response.json(false);
-    if(url.includes('yearline_programs'))return Response.json([{career:'teacher'}]);
     throw Error('unexpected request');
   };
   assert.equal((await api({},{method:'GET'})).code,405);
@@ -63,14 +58,9 @@ async function run(){
   assert.equal(calls[4][0],'https://api.x.ai/v1/tts');
   assert.equal(calls[4][1].language,'kk');
   assert.equal(calls[4][1].voice_id,'leo');
-  const offline=await directory({method:'GET'},response());
-  assert.equal(offline.body.programs,null);
-  process.env.SUPABASE_URL='https://test.supabase.co';
-  process.env.SUPABASE_SECRET_KEY='test-only';
+  for(let i=0;i<7;i++)assert.equal((await api({voice:false})).code,200);
   assert.equal((await api()).code,429);
-  const online=await directory({method:'GET'},response());
-  assert.equal(online.body.programs[0].career,'teacher');
-  assert.equal(calls.length,7);
+  assert.equal(calls.length,12);
   console.log('OK · 8 записей, таймкоды, фильтры запросов, облачные ответы и лимит');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

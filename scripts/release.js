@@ -6,18 +6,19 @@ const vm = require('node:vm');
 const root=path.resolve(__dirname,'..');
 const dist=path.join(root,'dist');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
-const mime={'png':'image/png','webp':'image/webp','woff2':'font/woff2'};
+const mime={'mp3':'audio/mpeg','png':'image/png','webp':'image/webp','woff2':'font/woff2'};
 const inline=file=>'data:'+mime[file.split('.').at(-1)]+';base64,'+fs.readFileSync(path.join(root,file)).toString('base64');
 const cached=vm.runInNewContext(read('sw.js')+'\nfiles;',{
   self:{registration:{scope:'https://example.org/yr/'},addEventListener(){}},URL
 }).filter(f=>f!=='./');
-const licenses=['assets/Phosphor-LICENSE.txt','assets/fonts/inter-LICENSE','assets/fonts/inter-tight-LICENSE'];
+const licenses=['assets/mentor/Apache-2.0.txt','assets/Phosphor-LICENSE.txt','assets/fonts/inter-LICENSE','assets/fonts/inter-tight-LICENSE'];
 fs.mkdirSync(dist,{recursive:true});
 const zip=path.join(dist,'Yearline-site.zip');
 if(fs.existsSync(zip))fs.unlinkSync(zip);
 execFileSync('zip',['-q','-X',zip,...cached,'sw.js','assets/yearline.svg',...licenses],{cwd:root});
 const assets=Object.fromEntries(cached.filter(f=>f.endsWith('.png')&&!f.startsWith('assets/app-')).map(f=>[f,inline(f)]));
-const scripts=[];
+const media=Object.fromEntries(cached.filter(f=>/\.(mp3|webp)$/.test(f)&&f.startsWith('assets/mentor/')).map(f=>[f,inline(f)]));
+const scripts=['<script>window.yearlineFiles='+JSON.stringify(media)+'</script>'];
 const html=read('index.html')
   .replace(/\s*<link rel="manifest".*?>/,'')
   .replace(/href="(assets\/app-\d+.png)"/g,(_,file)=>`href="${inline(file)}"`)

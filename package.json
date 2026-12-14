@@ -2,7 +2,7 @@
   "name": "yearline-youthera",
   "private": true,
   "scripts": {
-    "test": "node tests/tests.js && node tests/simulation.js",
+    "test": "node tests/tests.js && node tests/simulation.js && node tests/mentor.js",
     "test:browser": "node tests/browser.js",
     "brand": "node scripts/brand.js",
     "release": "node scripts/release.js"

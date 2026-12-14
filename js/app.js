@@ -15,7 +15,7 @@ const pages = ['start','budget','practice','route'];
 const state = {
   lang: read('lang','ru') === 'kk' ? 'kk' : 'ru',
   dark: read('dark',false) === true, page:Math.max(0,pages.indexOf(location.hash.slice(1))),
-  index:0, year:0, edits:{}, annual:false, choice:null, question:0, drafts:{}, person:0
+  index:location.hash==='#erlan'?careers.findIndex(c=>c.id==='programmer'):0, year:0, edits:{}, annual:false, choice:null, question:0, drafts:{}, person:0
 };
 let timer, toastID, undo;
 const t = pair => localized(pair,state.lang);
@@ -93,6 +93,9 @@ function scenic(c,s){
   return button(`inspect="${c}"`,`<span class="place"><i></i>${city(c)} ${icon('arrow-up-right')}</span>
     <span class="glassTotal">${sum(value)}<small>${t('в месяц|айына')}</small></span>`,'scene '+c);
 }
+function callLink(cls){
+  return button('erlan',`<span class="erlanPic"></span><span><small>${t('Ерлан · ИИ-наставник|Ерлан · ЖИ-тәлімгер')}</small><b>${t('Поговорить с Ерланом|Ерланмен сөйлесу')}</b></span>${icon('waveform')}`,cls+' callLink');
+}
 function mobile(s){
   return `<div class="screenInner">
     <div class="miniBar"><div class="brand">${brand()}</div>${button('prizes',icon('trophy'),'round',aria(t('Мои достижения|Жетістіктерім')))}</div>
@@ -105,6 +108,7 @@ function mobile(s){
     <div class="resultLine">${more(s)}</div>
     ${button('page="1"',t('Настроить бюджет|Бюджетті баптау')+icon('arrow-right'),'btn primary wide')}
     <div class="mobileEvents">
+      ${callLink('life')}
       ${button('story="k"',`${art(current().art)}<span><small>${city('k')} · ${year(state.year)}</small><b>${t(current().events[state.year])}</b></span>${icon('caret-right')}`,'life')}
       ${button('story="a"',`${art(scenarios[state.year][0])}<span><small>${city('a')} · ${year(state.year)}</small><b>${t(scenarios[state.year][1])}</b></span>${icon('caret-right')}`,'life')}
       ${button('split',icon('users')+(s.a.mode==='shared'?t('В Астане одному|Астанада жалғыз'):t('В Астане вдвоём|Астанада екеуара')),'btn wide')}
@@ -123,7 +127,6 @@ const scenarios = [
 function floatCards(c,s){
   const {salary,rent,transport} = s[c], total = rent+transport+Math.max(0,left(s,c))||1;
   const [object,event,detail] = c==='k'?[current().art,current().events[state.year],`${t('На руки|Таза жалақы')} · ${money(salary)}`]:scenarios[state.year];
-  const id=rolePair()[0];
   return `<div class="floatGroup ${c}">
     ${button(`inspect="${c}"`,`
       <span class="name"><i></i>${city(c)} ${icon('arrow-up-right')}</span>
@@ -131,7 +134,7 @@ function floatCards(c,s){
       <span class="muted">${t('остаётся в месяц · пример|айына қалады · мысал')}</span>
       <span class="split"><i style="flex:${Math.max(0,left(s,c))/total}"></i><i style="flex:${rent/total}"></i><i style="flex:${transport/total}"></i></span>`,'floatCard amount')}
     ${button(`story="${c}"`,`${art(object)}<span><small>${city(c)} · ${year(state.year)}</small><b>${t(event)}</b><span class="muted">${t(detail)}</span></span>`,'floatCard event')}
-    ${c==='k'?button('mentor',`${avatar(id)}<span><small>${t(people[id])} · ${t('персонаж|кейіпкер')}</small><b>${t('Что спросить у наставника?|Тәлімгерден не сұраймын?')}</b></span>${icon('arrow-up-right')}`,'floatCard mentor'):
+    ${c==='k'?callLink('floatCard mentor'):
       button('split',`${art('key')}<span><small>${t('Жильё в Астане|Астанадағы баспана')}</small><b>${s.a.mode==='shared'?t('Снимать одному|Жалғыз тұру'):t('Снять вдвоём|Бірге жалдау')}</b><span class="muted">${money(s.a.mode==='shared'?s.a.fullRent:Math.round(s.a.fullRent/2))} ${t('в месяц|айына')}</span></span>${icon('arrows-left-right')}`,'floatCard shared')}
   </div>`;
 }
@@ -231,6 +234,7 @@ function practice(s){
         ${button('jobs',t('Другая профессия|Басқа мамандық'),'quiet')}</div>
       </div>
       <aside class="stack">
+        ${callLink('card')}
         <div class="card collection">
           <div class="spread"><h2>${t('Мои навыки|Дағдыларым')}</h2><b>${count} / ${careers.length}</b></div>
           <div class="meter"><i style="width:${count/8*100}%"></i></div>
@@ -244,12 +248,32 @@ function practice(s){
     </div>
   </section>`;
 }
+// The local catalog is authoritative offline. Never accept external hosts or HTML.
+let livePrograms=null;
+async function refreshPrograms(){
+  if(location.protocol!=='https:'||!navigator.onLine||!location.hostname.endsWith('.vercel.app'))return;
+  try{
+    const res=await fetch('/api/directory',{signal:AbortSignal.timeout(4800)});
+    if(!res.ok)return;
+    const {programs}=await res.json();
+    if(!Array.isArray(programs))return;
+    const entries=new Map();
+    for(const row of programs){
+      if(!careers.some(c=>c.id===row?.career)||!/^[-a-z0-9]{1,100}$/.test(row.slug)||
+         ![row.title_ru,row.title_kk,row.code].every(v=>typeof v==='string'&&/^[\p{L}\p{N} .(),-]{1,100}$/u.test(v)))continue;
+      entries.set(row.career,[row.code,row.title_ru+'|'+row.title_kk,row.slug]);
+    }
+    livePrograms=entries;
+    const list=main.querySelector('aside.programs');
+    if(list)list.outerHTML=sources();
+  }catch{/* Keep the local catalog. */}
+}
 function sources(){
   const center=`https://www.enbek.kz/${state.lang}/zaniatost/czn-contacts/02/02400/show`;
   const uni=`https://shokan.edu.kz/${state.lang}/`;
-  const program=current().program;
+  const program=livePrograms?livePrograms.get(current().id):current().program;
   const hh = 'https://kokshetau.hh.kz/search/vacancy?text='+encodeURIComponent(job().name.ru.split(' / ')[0]);
-  return `<aside class="stack">
+  return `<aside class="stack programs">
     <section class="card local">
       <div class="panorama k"><span class="place">${icon('map-pin')}${city('k')}</span></div>
       <div class="pad">
@@ -341,6 +365,9 @@ function refreshLetter(){
   document.querySelectorAll('[data-question]').forEach((el,i)=>el.setAttribute('aria-pressed',String(state.question===i&&!$('#own').value.trim())));
 }
 function saveFile(name,data,type='text/plain;charset=utf-8'){
+  if(window.webkit?.messageHandlers?.yearlineShare){
+    window.webkit.messageHandlers.yearlineShare.postMessage({name,data});return;
+  }
   const url=URL.createObjectURL(new Blob([data],{type}));
   const a=document.createElement('a');
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
@@ -602,6 +629,21 @@ modal.addEventListener('click',e=>{
 window.addEventListener('popstate',()=>go(Math.max(0,pages.indexOf(location.hash.slice(1))),true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer){stop();draw();}});
 draw();
+refreshPrograms();
+if(location.hash==='#install'){
+  history.replaceState(null,'','#start');
+  if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){
+    openModal(t('Yearline на iPhone|iPhone-ға Yearline орнату'),
+      `<div class="installInfo">
+        <span class="brand">${brand()}</span>
+        <ol><li>${t('В Safari открой меню и нажми «Поделиться».|Safari мәзірінен «Бөлісу» түймесін бас.')}</li>
+        <li>${t('Выбери «На экран Домой». Если пункта нет, раскрой список действий.|«Басты экранға» тармағын таңда. Көрінбесе, әрекеттер тізімін аш.')}</li>
+        <li>${t('Включи «Открывать как веб-приложение» и нажми «Добавить».|Веб-қолданба ретінде ашуды қос та, «Қосу» түймесін бас.')}</li></ol>
+        <p class="hint">${t('Открой приложение с главного экрана при подключении к интернету, чтобы загрузить примеры для работы без сети.|Мысалдарды желісіз пайдалану үшін қолданбаны басты экраннан интернет қосулы кезде аш.')}</p>
+        ${button('close',t('Открыть Yearline|Yearline ашу'),'btn primary wide')}
+      </div>`);
+  }
+}
 // Одна волна по пяти годам при первом открытии. Выбор года прерывает её.
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   document.querySelectorAll('.brand .ylMark').forEach(mark=>{

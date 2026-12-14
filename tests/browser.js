@@ -7,7 +7,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const careers=require('../data/careers.js');
 const root=path.resolve(process.env.APP_ROOT||path.join(__dirname,'..'));
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.mp3':'audio/mpeg','.webp':'image/webp','.woff2':'font/woff2'};
 const errors=[];
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
@@ -131,6 +131,62 @@ async function flow(browser,source,width,height){
   await p.close();
   console.log('OK ·',width,height,'· обе локали, задания, бюджеты, форма, файлы и прогресс');
 }
+async function mentorFlow(browser,url,width,height,kk=false){
+  const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  observe(p);
+  const small=width<=900||width/height<=1.2;
+  const click=key=>p.locator(`[data-call="${key}"]:visible`).first().click();
+  let turns=0;
+  await p.route('**/api/mentor',async route=>{
+    const data=route.request().postDataJSON();
+    assert.equal(data.question,'Тест вопроса');
+    assert.equal(data.career,'programmer');
+    assert.equal(data.voice,false);
+    assert.ok(!('salary' in data));
+    turns++;
+    await route.fulfill({json:{text:'Ответ <img src=x> без разметки.'}});
+  });
+  await p.goto(url);
+  if(kk)await p.click('[data-lang=kk]');
+  await p.locator('[data-jobs]:visible').first().click();
+  await p.click('#modal [data-job="2"]');
+  await p.locator('[data-erlan]:visible').first().click();
+  assert.equal(new URL(p.url()).hash,'#erlan');
+  assert.ok(await p.locator('main').evaluate(el=>el.inert));
+  await layout(p,'avatar '+width);
+  await click('sound');
+  await click('chat');
+  await click('suggest');
+  assert.equal(await text(p,'.mentorCity.k .number'),'152 000 ₸');
+  assert.equal(await text(p,'.mentorCity.a .number'),'150 000 ₸');
+  await click('rent');
+  await layout(p,'rent '+width);
+  assert.match(await text(p,'.undoRent'),/118 000 ₸/);
+  assert.equal(await text(p,'.mentorCity.a .number'),'270 000 ₸');
+  await click('undo');
+  assert.equal(await text(p,'.mentorCity.a .number'),'150 000 ₸');
+  await click('edit-a');
+  await p.fill('[name=salary]','350000');
+  await p.click('#edit button[type=submit]');
+  await p.waitForFunction(()=>document.querySelector('.mentorCity.a .number').innerText.startsWith('100'));
+  if(small)await p.click('.moneyPane [data-call=dismiss]');
+  await click('chat');
+  await p.fill('#askErlan','+7 777 123 45 67');
+  await p.click('#mentorForm button');
+  assert.ok(await text(p,'.chatNotice'));
+  await p.fill('#askErlan','Тест вопроса');
+  await p.click('#mentorForm button');
+  await p.waitForFunction(()=>document.querySelector('#caption').textContent.includes('Ответ'));
+  assert.equal(await p.locator('#caption img').count(),0);
+  assert.equal(turns,1);
+  await click('menu');await click('route');
+  assert.equal(await p.inputValue('#own'),'Тест вопроса');
+  assert.equal(await p.locator('#call').count(),0);
+  assert.equal(await p.evaluate(()=>JSON.stringify(localStorage).includes('Тест вопроса')),false);
+  await p.close();
+  console.log('OK · Ерлан, аренда, ручной ввод, диалог и маршрут',width,height,kk?'kk':'ru');
+}
+
 async function test(){
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
   try{
@@ -153,6 +209,8 @@ async function test(){
     console.log('OK · ширины от 320 до 1920 px');
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const remote=`http://127.0.0.1:${server.address().port}/yearline/`;
+    await mentorFlow(browser,remote,1366,768);
+    await mentorFlow(browser,remote,390,844,true);
     const context=await browser.newContext();
     const offline=await context.newPage();
     observe(offline);
@@ -167,6 +225,12 @@ async function test(){
     await offline.reload();
     assert.equal(await offline.locator('#own').count(),1);
     assert.equal(await offline.evaluate(()=>[...document.images].filter(i=>!i.naturalWidth).length),0);
+    await offline.goto(remote+'index.html#erlan');
+    await offline.waitForSelector('#call');
+    await offline.click('[data-call=chat]');
+    await offline.click('[data-call=example]');
+    await offline.waitForFunction(()=>document.querySelector('#spoken').innerText.includes('сыныбыма'));
+    await offline.click('.hangup');
     await context.close();
     assert.deepEqual(errors,[]);
     console.log('OK · офлайн из подкаталога, без ошибок загрузки и JavaScript');

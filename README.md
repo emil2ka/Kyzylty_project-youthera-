@@ -2,7 +2,7 @@
 
 Старшеклассник из Кокшетау может сравнить две первые зарплаты с учётом жилья и проезда, попробовать профессию и задать вопрос местному специалисту через учителя.
 
-**[Открыть Yearline](https://yearline-youthera.vercel.app/)** · [Видео, 1 мин 28 с](https://raw.githubusercontent.com/emil2ka/Kyzylty_project-youthera-/main/docs/demo/Yearline.mp4) · [Презентация, PDF](docs/demo/Yearline.pdf) · [Журналы](docs/journals.md)
+**[Открыть Yearline](https://yearline-youthera.vercel.app/)** · [Ролик, 2 мин](https://raw.githubusercontent.com/emil2ka/Kyzylty_project-youthera-/main/docs/demo/Yearline-120.mp4) · [Демонстрация, 1 мин 28 с](https://raw.githubusercontent.com/emil2ka/Kyzylty_project-youthera-/main/docs/demo/Yearline.mp4) · [Презентация, PDF](docs/demo/Yearline.pdf) · [Журналы](docs/journals.md)
 
 [![Yearline в браузере. На экране выбор профессии и сравнение двух городов](docs/demo/overview.webp)](https://yearline-youthera.vercel.app/)
 
@@ -111,6 +111,8 @@ npm run release
 ## Использование ИИ
 
 Claude и OpenAI Codex помогали с кодом, текстами, тестами и подготовкой материалов. ImageGen использовали для [панорам](docs/artwork.md), портретов и иллюстраций презентации. Персонажи вымышлены. Для объёмных объектов применяли Blender. [Знак Yearline](docs/brand/icon.md) построили в коде. В проекте есть шрифты Inter и Inter Tight, иконки Phosphor и топология лица MediaPipe. Файлы лицензий находятся в [assets](assets/).
+
+Для рекламного ролика мы анимировали интерфейс и учебный сценарий. Дикторский текст и реплики Ерлана озвучил Grok. В ролике звучит заранее подготовленный пример диалога.
 
 В звонке Grok Voice Transcribe 2.0 распознаёт русский и казахский, Muse Ember 1.1 через OpenRouter отвечает на свободные вопросы, xAI Grok озвучивает их голосом Leo. Для учащегося важны три ограничения. Модель может ошибиться в совете, распознавание иногда искажает казахские слова, а скорость ответа зависит от сети. При отказе озвучки остаётся текст. [Подробнее о голосе и ограничениях](docs/erlan.md).
 

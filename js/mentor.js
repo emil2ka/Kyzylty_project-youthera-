@@ -5,7 +5,6 @@
   const action=(key,body,cls='',attrs='')=>button(`call="${key}"`,body,cls,attrs);
   const control=(key,glyph,name,cls='')=>action(key,icon(glyph),cls,aria(t(name)));
   const compact=matchMedia('(max-width:900px), (max-aspect-ratio: 6/5), (max-height:540px)');
-  const langCode=()=>state.lang==='kk'?'kk-KZ':'ru-RU';
   function connect(trigger){
     if(session)return;
     stop();
@@ -21,11 +20,11 @@
     document.body.append(root);
     document.body.classList.add('inCall');
     const $c=sel=>root.querySelector(sel);
-    let muted=false,voice,recognizer,request,last,previous='',reply='',draft='',busy=false,away=false;
+    let muted=false,voice,recognizer,live,request,last,previous='',reply='',draft='',busy=false,away=false;
     const historyLog=[];
     const player=new Audio();
     player.preload='auto';
-    const micName='Задать вопрос голосом|Дауыспен сұрау';
+    const micName='Позвонить Ерлану|Ерланға қоңырау шалу';
     const closeName='Завершить разговор|Әңгімені аяқтау';
     const titleText=t('Ерлан · Программист|Ерлан · Бағдарламашы');
     const wave=[8,20,33,15,11,29,51,33,20,12,27,38,20,8];
@@ -57,7 +56,7 @@
       <section class="callPane frost" hidden></section>
       <div class="sr" id="spoken" aria-live="polite"></div>`;
     const dockLabels={
-      mic:t('Микрофон|Микрофон'),chat:t('Диалог|Әңгіме'),sound:t('Звук|Дыбыс'),end:t('Завершить|Аяқтау')
+      mic:t('Позвонить|Қоңырау'),chat:t('Диалог|Әңгіме'),sound:t('Звук|Дыбыс'),end:t('Завершить|Аяқтау')
     };
     for(const el of root.querySelectorAll('.callControls button'))el.dataset.label=dockLabels[el.dataset.call];
     if(!root.requestFullscreen)$c('[data-call=full]').hidden=true;
@@ -149,7 +148,7 @@
     }
     function clip(id){
       const key=id+'-'+state.lang;
-      return {...erlanClips[key],src:asset(key+'.mp3')};
+      return {...erlanClips[key],id,src:asset(key+'.mp3')};
     }
     function log(text,mine=false){
       historyLog.push({text,mine});
@@ -162,17 +161,30 @@
       voice=null;geo.talking=false;geo.letter='';geo.stress=0;geo.progress=0;
       root.classList.remove('speaking');
     }
-    function interrupt(){
+    function interrupt(keepLive=false){
       stopVoice();
+      if(live){
+        if(keepLive)live.pause();
+        else{
+          const old=live;live=null;old.abort();
+          root.classList.remove('inVoiceCall');
+          $c('.soundWave').inert=false;
+          delete root.dataset.voice;
+          $c('[data-call=mic]').removeAttribute('aria-pressed');
+        }
+      }
       request?.abort();request=null;busy=false;
       if(recognizer){
         const old=recognizer;recognizer=null;old.abort();
       }
       geo.listening=false;
-      $c('[data-call=mic]').setAttribute('aria-label',t(micName));
-      $c('[data-call=mic]').dataset.label=dockLabels.mic;
-      $c('[data-call=mic]').title=t(micName);
-      $c('[data-call=mic]').innerHTML=icon('microphone');
+      if(!live){
+        const button=$c('[data-call=mic]');
+        button.setAttribute('aria-label',t(micName));
+        button.dataset.label=dockLabels.mic;
+        button.title=t(micName);
+        button.innerHTML=icon('microphone');
+      }
       root.classList.remove('recording','waiting','capturing');
       if(caption.dataset.transient){
         delete caption.dataset.transient;
@@ -186,13 +198,18 @@
       caption.textContent=queue[index].text;
     }
     function readText(){
+      if(live&&root.dataset.voice!=='reading'){
+        root.dataset.voice='reading';
+        status.textContent=t('Ответ текстом|Мәтіндік жауап');
+      }
       if(part<queue.length-1)reader=setTimeout(()=>{display(part+1);readText()},Math.max(2050,queue[part].text.length*62));
+      else if(live)reader=setTimeout(()=>live?.listen(),Math.max(1500,queue[part].text.length*52));
     }
     function tick(){
       if(!voice)return;
-      const now=player.currentTime+.045;
+      const now=(live?live.elapsed():player.currentTime)+.045;
       const i=voice.times?.findIndex(pair=>pair[1]>=now)??-1;
-      const position=i>=0?i:Math.floor(now/(player.duration||1)*voice.text.length);
+      const position=i>=0?i:Math.floor(now/(voice.duration||player.duration||1)*voice.text.length);
       geo.letter=voice.chars?.[position]||voice.text[position]||'';
       geo.progress=now;
       const interval=voice.times?.[i];
@@ -202,7 +219,7 @@
       animation=requestAnimationFrame(tick);
     }
     function say(reply,replay=false){
-      interrupt();
+      interrupt(true);
       last=reply;
       if(!replay)log(reply.text);
       $c('#spoken').textContent=reply.text;
@@ -218,6 +235,21 @@
       display(0);
       if(!reply.src||muted){readText();return}
       voice=reply;
+      if(live){
+        const audio=live;
+        root.dataset.voice='playing';
+        audio.play(reply.src,()=>{
+          if(live!==audio||voice!==reply)return;
+          geo.talking=true;root.classList.add('speaking');tick();
+          status.textContent=t('Ерлан говорит|Ерлан сөйлеп жатыр');
+        },played=>{
+          if(live!==audio||voice!==reply)return;
+          stopVoice();
+          if(played){display(queue.length-1);audio.listen(2)}
+          else readText();
+        });
+        return;
+      }
       player.src=reply.src;
       player.onended=()=>{stopVoice();display(queue.length-1)};
       const blocked=()=>{
@@ -238,74 +270,168 @@
     }
     function local(question,kind){
       dismiss();log(question,true);previous='';reply='';
-      if(kind==='first')say(clip('first'));
+      if(!live)draft='';
+      if(kind==='first'){
+        say(clip('first'));
+        if(live){previous=question;reply=last.text}
+      }
       else{
         if(calc().a.mode==='shared')outcome();
         else say(clip('rent'));
-        budgetView();
+        if(!live||!compact.matches)budgetView();
       }
     }
     async function ask(question){
       if(busy||!question)return;
-      if(/@|(?:\d[\s()+.-]*){7}|https?:|www\.|t\.me\//iu.test(question)){
+      if(/@|(?:\d[\s()+.-]*){7}|https?:|www\.|t\.me\/|\.(?:kz|ru|com|org|net)\b/iu.test(question)){
+        if(live){
+          interrupt();draft=question;chat(false,t('Убери контакты и ссылки из вопроса.|Байланыстар мен сілтемелерді өшір.'));return;
+        }
         $c('.chatNotice').textContent=t('Убери контакты и ссылки из вопроса.|Байланыстар мен сілтемелерді өшір.');return;
       }
       if(/(аренд|снимат|снять|пәтер|жалда|вдво[её]м|екеуара)/iu.test(question)&&/(астан|вдво[её]м|екеу|бөл|бірге)/iu.test(question)){
-        local(question,'rent');draft='';return;
+        local(question,'rent');return;
       }
-      if(/первую работу|алғашқы жұмыс/iu.test(question)){local(question,'first');draft='';return}
+      const accept=live&&last?.id==='intro'&&/^(?:да|давай|хочу|расскажи|да,? расскажи|иә|әрине|айта бер|айтып бер)[.!?,\s]*$/iu.test(question);
+      if(accept||/первую работу|алғашқы жұмыс/iu.test(question)){local(question,'first');return}
       if(location.protocol==='file:'||!navigator.onLine){
+        if(live){interrupt();chat(false,t(errors.offline));return}
         $c('.chatNotice').textContent=t('Выбери один из готовых вопросов выше.|Жоғарыдағы дайын сұрақтың бірін таңда.');return;
       }
-      dismiss();interrupt();busy=true;request=new AbortController();
+      dismiss();interrupt(true);busy=true;request=new AbortController();
       const pending=request;
       root.classList.add('waiting');
       caption.dataset.transient='1';
-      caption.textContent=t('Ерлан обдумывает ответ…|Ерлан ойланып жатыр…');
+      if(live){
+        root.dataset.voice='waiting';
+        caption.textContent=question.length<=92?question:'…'+question.slice(-91);
+        status.textContent=t('Ерлан обдумывает ответ…|Ерлан ойланып жатыр…');
+      }else caption.textContent=t('Ерлан обдумывает ответ…|Ерлан ойланып жатыр…');
       const timeout=setTimeout(()=>pending.abort(),43000);
       try{
         const r=await fetch('/api/mentor',{method:'POST',headers:{'Content-Type':'application/json','X-Yearline':'mentor'},
-          body:JSON.stringify({question,previous,reply,career:current().id,lang:state.lang,voice:!muted}),signal:pending.signal});
+          body:JSON.stringify({question,previous,reply,call:!!live,career:current().id,lang:state.lang,voice:!muted}),signal:pending.signal});
         if(!r.ok)throw Error(String(r.status));
         const result=await r.json();
         if(request!==pending||away)return;
         if(!result.text)throw Error('response');
         if(result.audio)result.src='data:audio/mpeg;base64,'+result.audio;
         log(question,true);
-        previous=question;reply=result.text;draft='';
+        previous=question;reply=result.text;if(!live)draft='';
         say(result);
-        if(!result.audio&&!muted)status.textContent=t('Ответ текстом|Мәтіндік жауап');
+        if(!live&&!result.audio&&!muted)status.textContent=t('Ответ текстом|Мәтіндік жауап');
       }catch(error){
         if(request!==pending||away)return;
+        if(live)draft=question;
         interrupt();
         display(part);
         chat(false,error.message==='429'?t('Лимит на этот час исчерпан. Выбери готовый вопрос.|Осы сағаттағы шекке жеттің. Дайын сұрақты таңда.'):t('Нет ответа от сервиса. Вопрос остался в поле. Попробуй ещё раз или выбери пример.|Қызмет жауап бермеді. Сұрағың сақталды. Қайталап көр немесе мысал таңда.'));
       }finally{clearTimeout(timeout)}
     }
-    const nativeSpeech=window.webkit?.messageHandlers?.yearlineSpeech;
-    const systemSpeech=nativeSpeech||window.SpeechRecognition||window.webkitSpeechRecognition;
+    const errors={
+      permission:'Нет доступа к микрофону. Разреши его в настройках или введи текст.|Микрофонға рұқсат жоқ. Баптаулардан рұқсат бер немесе мәтінді жаз.',
+      silence:'Не удалось разобрать речь. Попробуй ещё раз.|Сөздер анық естілмеді. Қайталап көр.',
+      device:'Микрофон недоступен. Проверь настройки или напиши вопрос.|Микрофон қолжетімсіз. Баптауларды тексер немесе сұрағыңды жаз.',
+      service:'Grok не смог распознать речь. Попробуй ещё раз или напиши вопрос.|Grok сөзді тани алмады. Қайталап көр немесе сұрағыңды жаз.',
+      limit:'Лимит записи исчерпан. Попробуй позже или введи текст.|Жазу шегіне жеттің. Кейінірек көр немесе мәтінді жаз.',
+      offline:'Без сети доступны готовые вопросы. Для звонка нужен интернет.|Желі болмаса, дайын сұрақтарды таңда. Қоңырауға интернет қажет.'
+    };
     function mic(){
+      if(live){
+        interrupt();
+        status.textContent=t('Микрофон выключен|Микрофон өшірулі');
+        return;
+      }
       if(recognizer){recognizer.stop();return}
       interrupt();
-      const cloud=YearlineDictation.supported();
-      if(!cloud&&!systemSpeech){chat(true,t('Диктуй с клавиатуры или напиши вопрос.|Пернетақтада дауыспен айт немесе жаз.'));return}
-      sheet(t('Голосовой вопрос|Дауыспен сұрау'),`
-        ${cloud?`<p>${t('До 18 секунд. После остановки запись через Yearline получит xAI для распознавания на русском. Не называй личные данные. Перед отправкой Ерлану проверь текст.|18 секундқа дейін. Жазуды тоқтатқанда аудио Yearline мен OpenRouter арқылы ElevenLabs-қа қазақша мәтінге айналдыру үшін жіберіледі. Жеке деректерді айтпа. Ерланға жібермес бұрын мәтінді тексер.')}</p>
-          ${action('record',icon('microphone')+t('Начать запись|Жазуды бастау'),'callPrimary')}`:''}
-        ${systemSpeech?`<details${cloud?'':' open'}><summary>${t('Диктовка устройства|Құрылғы арқылы айту')}</summary>
-          <p>${t('Устройство может передать голос своей службе распознавания. Сначала проверь текст.|Құрылғы дауысыңды тану қызметіне беруі мүмкін. Мәтінді тексер.')}</p>
-          ${action('system-record',icon('microphone')+t('Диктовать на устройстве|Құрылғыда айту'),'sheetRow')}</details>`:''}
-        ${action('chat',t('Написать вопрос|Сұрақ жазу'),'sheetRow')}`,'mic');
+      if(!YearlineDictation.supported()){
+        chat(true,t(navigator.onLine&&location.protocol!=='file:'?errors.device:errors.offline));return;
+      }
+      sheet(t('Позвонить Ерлану|Ерланға қоңырау шалу'),`
+        <p>${t('Просто говори. После паузы Ерлан ответит и снова будет слушать. На реплику есть 18 секунд. Чтобы закончить, скажи «Отбой» или нажми красную кнопку.|Сөйлей бер. Кідіргенде Ерлан жауап беріп, қайта тыңдайды. Әр сұраққа 18 секунд бар. Аяқтау үшін «Сау бол» деп айт немесе қызыл түймені бас.')}</p>
+        <p>${t('Grok от xAI распознаёт голос и озвучивает ответ. Текст вопроса и предыдущая пара реплик автоматически передаются в Muse через OpenRouter. Не называй личные данные.|xAI Grok дауысты таниды және жауапты оқиды. Сұрағыңның мәтіні мен алдыңғы сұрақ-жауап OpenRouter арқылы Muse-ке автоматты түрде жіберіледі. Жеке деректерді айтпа.')}</p>
+        ${action('live',icon('phone')+t('Начать звонок|Қоңырау шалу'),'callPrimary')}
+        ${action('record',icon('microphone')+t('Продиктовать и проверить текст|Айтып, мәтінді тексеру'),'sheetRow')}
+        ${action('chat',icon('chat-circle')+t('Написать вопрос|Сұрақ жазу'),'sheetRow')}`,'mic');
     }
+
+    function startLive(){
+      dismiss();interrupt();
+      if(document.hidden)return;
+      const button=$c('[data-call=mic]');
+      let misses=0;
+      const audio=YearlineDictation.create(state.lang,{
+        continuous:true,
+        progress(phase,seconds,level){
+          if(live!==audio)return;
+          const speaking=phase==='recording',listening=phase==='listening';
+          if(speaking||listening)root.style.setProperty('--level',.17+(level||0)*1.5);
+          if(speaking&&seconds<=5){
+            const remaining=t(`Осталось ${seconds} с|${seconds} с қалды`);
+            if(status.textContent!==remaining)status.textContent=remaining;
+          }
+          if(root.dataset.voice===phase)return;
+          const afterReply=['playing','reading'].includes(root.dataset.voice);
+          if(speaking||listening)stopVoice();
+          root.dataset.voice=phase;
+          root.classList.toggle('capturing',speaking||listening);
+          root.classList.toggle('waiting',phase==='transcribing');
+          geo.listening=speaking||listening;
+          if(listening&&afterReply){
+            status.textContent=t('Слушаю · говори дальше|Тыңдап тұрмын · айта бер');
+            return;
+          }
+          caption.dataset.transient='1';
+          if(speaking)caption.textContent=t('Слушаю тебя…|Сені тыңдап тұрмын…');
+          if(listening)caption.textContent=t('Говори, я слушаю|Айта бер, тыңдап тұрмын');
+          if(phase==='permission')caption.textContent=t('Ожидаю доступ к микрофону…|Микрофонға рұқсат күтіп тұрмын…');
+          if(phase==='transcribing')caption.textContent=t('Распознаю речь…|Сөзді танып жатырмын…');
+          status.textContent=phase==='permission'?'':t('Микрофон включён|Микрофон қосулы');
+        },
+        done({text,error,truncated,overlap}){
+          if(live!==audio||away)return;
+          if(error==='silence'&&++misses<3){
+            audio.listen();
+            caption.textContent=t('Повтори, пожалуйста|Қайталап жіберші');
+            return;
+          }
+          if(error){
+            interrupt();
+            if(error==='cancelled')return;
+            if(error==='idle'){
+              status.textContent=t('Микрофон выключен после паузы|Үзілістен кейін микрофон өшті');
+            }else chat(false,t(errors[error]||errors.service));
+            return;
+          }
+          misses=0;
+          const question=text.trim();
+          if(/^(?:ерлан[, ]+)?(?:заверши(?:ть)? (?:звонок|разговор)|отключись|отбой|қоңырауды (?:аяқта|тоқтат)|сау бол)[.!?,\s]*$/iu.test(question)){
+            leave();return;
+          }
+          if(truncated){
+            interrupt();draft=question;
+            chat(false,t('Вопрос длиннее 280 символов. Сократи его перед отправкой.|Сұрақ 280 таңбадан ұзын. Жібермес бұрын қысқарт.'));return;
+          }
+          // Suppress feedback if speaker echo still reached the microphone.
+          const words=s=>s.toLocaleLowerCase().replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/);
+          const input=words(question),output=words(last?.text||'').join(' ');
+          if(overlap&&input.length>=4&&output.includes(input.join(' '))){audio.listen();return}
+          ask(question);
+        }
+      });
+      live=audio;
+      root.classList.add('inVoiceCall');
+      $c('.soundWave').inert=true;
+      button.dataset.label=t('Отключить|Өшіру');
+      button.title=t('Выключить микрофон и остановить звонок|Микрофонды өшіріп, қоңырауды тоқтату');
+      button.setAttribute('aria-label',button.title);
+      button.setAttribute('aria-pressed','true');
+      button.innerHTML=icon('microphone');
+      audio.start();
+    }
+
     function record(){
       dismiss();
-      const errors={
-        permission:'Нет доступа к микрофону. Разреши его в настройках или введи текст.|Микрофонға рұқсат жоқ. Баптаулардан рұқсат бер немесе мәтінді жаз.',
-        silence:'Не удалось разобрать речь. Попробуй ещё раз.|Сөздер анық естілмеді. Қайталап көр.',
-        device:'Микрофон недоступен. Попробуй диктовку устройства.|Микрофон қолжетімсіз. Құрылғы арқылы айтып көр.',
-        service:'Распознавание недоступно. Попробуй диктовку устройства или введи текст.|Дауыс тану қолжетімсіз. Құрылғы арқылы айт немесе мәтінді жаз.',
-        limit:'Лимит записи исчерпан. Попробуй диктовку устройства или введи текст.|Жазу шегіне жеттің. Құрылғы арқылы айт немесе мәтінді жаз.'
-      };
       const button=$c('[data-call=mic]');
       let phaseBefore;
       const rec=YearlineDictation.create(state.lang,{
@@ -340,33 +466,6 @@
         }
       });
       recognizer=rec;rec.start();
-    }
-    function systemRecord(){
-      dismiss();
-      const rec=nativeSpeech?{
-        start:()=>{
-          window.yearlineDictated=done;
-          nativeSpeech.postMessage({action:'start',lang:langCode()});
-        },
-        stop:()=>nativeSpeech.postMessage({action:'stop'}),
-        abort:()=>{delete window.yearlineDictated;nativeSpeech.postMessage({action:'abort'})}
-      }:new (window.SpeechRecognition||window.webkitSpeechRecognition)();
-      recognizer=rec;geo.listening=true;
-      $c('[data-call=mic]').setAttribute('aria-label',t('Остановить диктовку|Диктовканы тоқтату'));
-      root.classList.add('recording');
-      caption.dataset.transient='1';
-      caption.textContent=t('Слушаю. Нажми на микрофон, когда закончишь.|Тыңдап тұрмын. Айтып болған соң микрофонды бас.');
-      rec.lang=langCode();rec.maxAlternatives=1;rec.continuous=false;
-      const done=text=>{
-        if(recognizer!==rec)return;
-        delete window.yearlineDictated;recognizer=null;interrupt();
-        caption.textContent=t('Спроси меня о работе|Жұмыс туралы сұра');
-        if(text)draft=text.slice(0,280);
-        chat(false,text?t('Проверь текст и нажми отправить.|Мәтінді тексер де, жібер.'):t('Не удалось услышать. Введи вопрос вручную.|Естілмеді. Сұрағыңды жаз.'));
-      };
-      rec.onresult=e=>done(e.results[0][0].transcript);
-      rec.onerror=rec.onend=()=>done('');
-      try{rec.start()}catch{done('')}
     }
     function onFullscreen(){
       const el=$c('[data-call=full]');
@@ -408,7 +507,7 @@
     window.visualViewport?.addEventListener('resize',resize);
     modal.addEventListener('close',onEdit);
     compact.addEventListener('change',dismiss);
-    session={leave,dismiss,interrupt,root,get recording(){return !!recognizer}};
+    session={leave,dismiss,interrupt,root,get recording(){return !!(recognizer||live)}};
     root.addEventListener('submit',event=>{
       event.preventDefault();
       if(event.target.id==='mentorForm')ask($c('#askErlan').value.trim());
@@ -431,23 +530,23 @@
           el.dataset.label=muted?t('Без звука|Дыбыссыз'):dockLabels.sound;
           el.title=muted?t('Включить звук|Дыбысты қосу'):t('Выключить звук|Дыбысты өшіру');
           el.setAttribute('aria-label',el.title);el.setAttribute('aria-pressed',String(muted));
-          if(muted&&voice){stopVoice();readText()}
-          else if(!muted&&!busy&&!recognizer)say(last,true);
+          if(muted&&voice){live?.pause();stopVoice();readText()}
+          else if(!muted&&!busy&&!recognizer&&!live)say(last,true);
           break;
         case 'mic':mic();break;
         case 'record':record();break;
-        case 'system-record':systemRecord();break;
+        case 'live':startLive();break;
         case 'menu':interrupt();menu();break;
         case 'chat':interrupt();chat(true);break;
         case 'example':local(first,'first');break;
         case 'suggest':local(rentQuestion,'rent');break;
-        case 'replay':dismiss();say(last,true);break;
-        case 'budget':if(recognizer)interrupt();budgetView();break;
+        case 'replay':if(!live){dismiss();say(last,true)}break;
+        case 'budget':if(recognizer||live)interrupt();budgetView();break;
         case 'choose':interrupt();choose();break;
         case 'edit-k':case 'edit-a':
           dismiss();interrupt();beforeEdit=state.edits;edit(kind.at(-1));break;
         case 'rent':case 'undo':
-          interrupt();
+          interrupt(true);
           if(kind==='rent')update('a',{mode:el.dataset.mode});
           else if(undo){state.edits=undo;undo=null;draw()}
           updateBudget();outcome();
@@ -475,6 +574,8 @@
     else session?.leave(false,true);
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)session?.interrupt()});
+  addEventListener('yearline-background',()=>session?.interrupt());
+  addEventListener('offline',()=>{if(session?.recording)session.interrupt()});
   addEventListener('pagehide',()=>session?.leave(false,true));
   if(location.hash==='#erlan')connect();
 })();

@@ -238,6 +238,119 @@ async function dictationFlow(browser,remote){
   console.log('OK · Голос, остановка записи, отмена без передачи, отказ в доступе');
 }
 
+// Generate a short deterministic reply that Web Audio really decodes and plays.
+function voiceSample(){
+  const rate=16000,bytes=rate*2;
+  const wav=Buffer.alloc(44+bytes);
+  wav.write('RIFF');wav.writeUInt32LE(36+bytes,4);wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
+  wav.write('data',36);wav.writeUInt32LE(bytes,40);
+  for(let i=0;i<rate;i++)wav.writeInt16LE(Math.round(200*Math.sin(i*.1)),44+2*i);
+  return wav.toString('base64');
+}
+async function callFlow(browser,remote){
+  const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  observe(p);
+  const click=key=>p.locator(`[data-call="${key}"]:visible`).first().click();
+  const state=phase=>p.waitForSelector('#call[data-voice='+phase+']');
+  const texts=['Қандай пәнді таңдаймын?', 'Тағы не істеймін?', 'Сау бол!'];
+  const questions=[],uploads=[];
+  const audio=voiceSample();
+  await p.route('**/api/transcribe',route=>{
+    const {lang,pcm}=route.request().postDataJSON();
+    assert.equal(lang,'kk');
+    uploads.push(Buffer.from(pcm,'base64').length/32000);
+    return route.fulfill({json:{text:texts[uploads.length-1]}});
+  });
+  await p.route('**/api/mentor',route=>{
+    const data=route.request().postDataJSON();
+    assert.ok(data.call&&data.voice);
+    assert.equal(data.lang,'kk');
+    assert.equal(data.previous,questions.at(-1)||'');
+    assert.equal(data.question,texts[questions.length]);
+    questions.push(data.question);
+    return route.fulfill({json:{audio,text:'Математиканы қолданып көр.',duration:1}});
+  });
+  await p.goto(remote);
+  await p.click('[data-lang=kk]');
+  await p.locator('[data-erlan]:visible').first().click();
+  await p.evaluate(()=>{
+    window.streams=[];
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+      const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination();
+      const gain=ctx.createGain(),osc=ctx.createOscillator();
+      gain.gain.value=0;osc.connect(gain);gain.connect(dest);osc.start();
+      await ctx.resume();
+      window.pulse=segments=>{
+        let t=ctx.currentTime+.05;
+        for(const [volume,seconds] of segments){gain.gain.setValueAtTime(volume,t);t+=seconds}
+        gain.gain.setValueAtTime(0,t);
+      };
+      const track=dest.stream.getAudioTracks()[0];
+      track.getSettings=()=>({echoCancellation:true});
+      window.streams.push(track);
+      return dest.stream;
+    }});
+  });
+  await click('mic');
+  await layout(p,'Звонок · kk');
+  assert.equal(await p.evaluate(()=>streams.length),0);
+  await click('live');
+  await state('listening');
+  await p.evaluate(()=>pulse([[.15,.04]]));
+  await p.waitForTimeout(920);
+  assert.equal(uploads.length,0);
+  // Two turns and a spoken hang-up, without touching the UI between them.
+  await p.evaluate(()=>pulse([[.15,.36],[0,.32],[.15,.44]]));
+  await state('recording');
+  await p.waitForSelector('#call.speaking');
+  assert.equal(uploads.length,1);
+  assert.ok(uploads[0]>=1.1&&uploads[0]<2.1);
+  await state('listening');
+  await p.evaluate(()=>pulse([[0,.3],[.15,.56]]));
+  await state('recording');
+  await p.waitForSelector('#call.speaking');
+  assert.deepEqual(questions,texts.slice(0,2));
+  await p.evaluate(()=>pulse([[0,.36],[.2,.55]]));
+  await state('recording');
+  await p.waitForSelector('#call',{state:'detached'});
+  assert.equal(uploads.length,3);
+  assert.equal(questions.length,2);
+  assert.deepEqual(await p.evaluate(()=>streams.map(t=>t.readyState)),['ended']);
+
+  // Accept the intro naturally. The first-job story plays locally with no LLM turn.
+  texts.push('Иә!');
+  await p.locator('[data-erlan]:visible').first().click();
+  await click('mic');await click('live');await state('listening');
+  await p.evaluate(()=>pulse([[.15,.32]]));
+  await p.waitForSelector('#call.speaking');
+  assert.match(await text(p,'#spoken'),/сыныбыма/);
+  assert.equal(questions.length,2);
+  await click('mic');
+  assert.equal(await p.evaluate(()=>streams[1].readyState),'ended');
+
+  // A late recognition must never submit after the user leaves or switches apps.
+  await p.evaluate(()=>{
+    const realFetch=window.fetch;
+    window.fetch=(url,opts)=>url==='/api/transcribe'?new Promise(resolve=>{
+      window.pending=opts.signal;
+      window.late=()=>resolve(Response.json({text:'Кеш жауап'}));
+    }):realFetch(url,opts);
+  });
+  await click('mic');await click('live');await state('listening');
+  await p.evaluate(()=>pulse([[.15,.45]]));
+  await p.waitForFunction(()=>!!window.pending);
+  await p.evaluate(()=>window.dispatchEvent(new Event('yearline-background')));
+  assert.equal(await p.evaluate(()=>pending.aborted),true);
+  await p.evaluate(()=>late());
+  assert.deepEqual(await p.evaluate(()=>streams.map(t=>t.readyState)),['ended','ended','ended']);
+  assert.equal(await p.locator('.inVoiceCall').count(),0);
+  assert.equal(questions.length,2);
+  await p.close();
+  console.log('OK · Звонок kk, две реплики, паузы, перебивание, завершение голосом и отмена в фоне');
+}
+
 async function test(){
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
   try{
@@ -261,6 +374,7 @@ async function test(){
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const remote=`http://127.0.0.1:${server.address().port}/yearline/`;
     await dictationFlow(browser,remote);
+    await callFlow(browser,remote);
     await mentorFlow(browser,remote,1366,768);
     await mentorFlow(browser,remote,390,844,true);
     const context=await browser.newContext();

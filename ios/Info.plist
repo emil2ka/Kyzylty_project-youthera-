@@ -21,8 +21,7 @@
          </dict></array>
        </dict>
     </dict>
-    <key>NSMicrophoneUsageDescription</key><string>Продиктовать вопрос Ерлану. Перед отправкой можно исправить текст.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>Преобразовать голос в текст вопроса для наставника.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Для разговора с Ерланом. Grok распознаёт речь. В звонке вопросы отправляются после паузы.</string>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 </dict>
 </plist>

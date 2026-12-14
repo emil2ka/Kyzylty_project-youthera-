@@ -40,7 +40,7 @@ async function run(){
   };
   assert.equal((await api({},{method:'GET'})).code,405);
   assert.equal((await api({},{headers:{...headers,origin:'https://external.test'}})).code,403);
-  for(const value of [{question:' '},{question:'a'.repeat(281)},{question:'demo@example.kz'},{question:'+7 777 777 77 77'},{previous:'https://a.ru'},{reply:'demo@example.org'},{career:'unknown'},{lang:'en'},{voice:'true'}]){
+  for(const value of [{question:' '},{question:'a'.repeat(281)},{question:'demo@example.kz'},{question:'+7 777 777 77 77'},{previous:'https://a.ru'},{reply:'demo@example.org'},{career:'unknown'},{lang:'en'},{voice:'true'},{call:'true'}]){
     assert.equal((await api(value)).code,400);
   }
   assert.equal(calls.length,0);
@@ -55,6 +55,14 @@ async function run(){
   assert.equal(silent.code,200);
   assert.equal(calls.length,3);
   assert.equal(silent.body.audio,undefined);
+  const live=await api({call:true,lang:'kk'});
+  assert.equal(live.code,200);
+  assert.match(calls[3][1].messages[0].content,/звонок/);
+  assert.equal(calls[3][1].reasoning.effort,'minimal');
+  assert.equal(calls[3][1].provider.sort,'latency');
+  assert.equal(calls[4][0],'https://api.x.ai/v1/tts');
+  assert.equal(calls[4][1].language,'kk');
+  assert.equal(calls[4][1].voice_id,'leo');
   const offline=await directory({method:'GET'},response());
   assert.equal(offline.body.programs,null);
   process.env.SUPABASE_URL='https://test.supabase.co';
@@ -62,7 +70,7 @@ async function run(){
   assert.equal((await api()).code,429);
   const online=await directory({method:'GET'},response());
   assert.equal(online.body.programs[0].career,'teacher');
-  assert.equal(calls.length,5);
+  assert.equal(calls.length,7);
   console.log('OK · 8 записей, таймкоды, фильтры запросов, облачные ответы и лимит');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

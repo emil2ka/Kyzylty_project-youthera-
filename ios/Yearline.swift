@@ -1,7 +1,5 @@
 import UIKit
 import WebKit
-import Speech
-import AVFoundation
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -16,19 +14,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
     }
     func sceneDidEnterBackground(_ scene: UIScene) {
-        (window?.rootViewController as? YearlineViewController)?.cancelSpeech()
+        (window?.rootViewController as? YearlineViewController)?.stopVoiceCall()
     }
 }
 
-final class YearlineViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class YearlineViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private let site = URL(string: "https://yearline-youthera.vercel.app/")!
     private let fallback = Bundle.main.url(forResource: "Yearline", withExtension: "html")!
     private var web: WKWebView!
-    private var task: SFSpeechRecognitionTask?
-    private var engine: AVAudioEngine?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var sessionID: Int = 0
-    private var transcript = ""
     private var showingFallback = false
     private let allowedHosts = ["www.enbek.kz", "shokan.edu.kz", "kokshetau.hh.kz"]
 
@@ -38,10 +31,10 @@ final class YearlineViewController: UIViewController, WKNavigationDelegate, WKSc
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "yearlineShare")
-        config.userContentController.add(self, name: "yearlineSpeech")
         web = WKWebView(frame: view.bounds, configuration: config)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsBackForwardNavigationGestures = true
         web.isOpaque = false
@@ -83,13 +76,7 @@ final class YearlineViewController: UIViewController, WKNavigationDelegate, WKSc
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url, trusted(url),
               let data = message.body as? [String: String] else { return }
-        if message.name == "yearlineSpeech" {
-            switch data["action"] {
-            case "start": dictate(data["lang"] == "kk-KZ" ? "kk-KZ" : "ru-RU")
-            case "stop": finishSpeech(sessionID)
-            default: cancelSpeech()
-            }
-        } else if let name = data["name"], let value = data["data"],
+        if message.name == "yearlineShare", let name = data["name"], let value = data["data"],
                   name.range(of: #"^Yearline[-a-zA-Z0-9_]*\.(txt|ics)$"#, options: .regularExpression) != nil,
                   value.utf8.count <= 65536 {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
@@ -102,72 +89,15 @@ final class YearlineViewController: UIViewController, WKNavigationDelegate, WKSc
         }
     }
 
-    private func dictate(_ language: String) {
-        cancelSpeech()
-        let id = sessionID
-        SFSpeechRecognizer.requestAuthorization { [weak self] status in
-            DispatchQueue.main.async {
-                guard let self, self.sessionID == id else { return }
-                guard status == .authorized else { self.finishSpeech(id); return }
-                AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
-                    DispatchQueue.main.async {
-                        guard let self, self.sessionID == id else { return }
-                        if granted { self.startRecording(language, id: id) }
-                        else { self.finishSpeech(id) }
-                    }
-                }
-            }
-        }
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let permitted = frame.isMainFrame && type == .microphone && origin.protocol == "https" &&
+            origin.host == site.host && (origin.port == 0 || origin.port == 443)
+        decisionHandler(permitted ? .prompt : .deny)
     }
-    private func startRecording(_ language: String, id: Int) {
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
-              recognizer.isAvailable, UIApplication.shared.applicationState == .active else { finishSpeech(id); return }
-        do {
-            let sound = AVAudioSession.sharedInstance()
-            try sound.setCategory(.record, mode: .measurement)
-            try sound.setActive(true)
-            let engine = AVAudioEngine()
-            let input = engine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { finishSpeech(id); return }
-            let buffer = SFSpeechAudioBufferRecognitionRequest()
-            buffer.shouldReportPartialResults = true
-            buffer.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { audio, _ in buffer.append(audio) }
-            self.engine = engine
-            request = buffer
-            task = recognizer.recognitionTask(with: buffer) { [weak self] result, error in
-                DispatchQueue.main.async {
-                    guard let self, self.sessionID == id else { return }
-                    if let result { self.transcript = result.bestTranscription.formattedString }
-                    if result?.isFinal == true || error != nil { self.finishSpeech(id) }
-                }
-            }
-            engine.prepare()
-            try engine.start()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 18) { [weak self] in self?.finishSpeech(id) }
-        } catch { finishSpeech(id) }
-    }
-    private func finishSpeech(_ id: Int) {
-        guard sessionID == id else { return }
-        let text = transcript
-        cancelSpeech()
-        web.callAsyncJavaScript("window.yearlineDictated?.(text)", arguments: ["text": text], in: nil, in: .page) { _ in }
-    }
-    func cancelSpeech() {
-        sessionID += 1
-        transcript = ""
-        engine?.stop()
-        engine?.inputNode.removeTap(onBus: 0)
-        engine = nil
-        request?.endAudio()
-        task?.cancel()
-        task = nil
-        request = nil
-        let sound = AVAudioSession.sharedInstance()
-        if sound.category == .record {
-            try? sound.setActive(false, options: .notifyOthersOnDeactivation)
-            try? sound.setCategory(.playback)
-        }
+
+    func stopVoiceCall() {
+        web?.evaluateJavaScript("window.dispatchEvent(new Event('yearline-background'))")
     }
 }

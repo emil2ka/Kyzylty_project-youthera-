@@ -153,6 +153,9 @@
 .installInfo li::marker{font-weight:700;color:var(--jade)}
 .callPane details summary{cursor:pointer;font-size:.95em;font-weight:620}
 .callPane details p{margin:.7em 0}
+.inVoiceCall .callControls [data-call=mic][aria-pressed=true]{background:#00796f;color:#fff}
+.inVoiceCall.capturing .callControls [data-call=mic]{box-shadow:0 0 0 calc(2px + var(--level,0) * 4px) #11b6a14d}
+.inVoiceCall .soundWave{pointer-events:none}
 .capturing .soundWave i{animation:none;transform:scaleY(var(--level));transition:transform 70ms}
 .budgetCareer{display:none}
 .camera{position:absolute;inset:0;overflow:hidden;isolation:isolate;z-index:-1;pointer-events:none}

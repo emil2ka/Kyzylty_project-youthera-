@@ -15,21 +15,14 @@ function wav(pcm){
 }
 async function transcribe(audio,lang,key,signal){
   const headers={Authorization:'Bearer '+key};
-  let url,body;
-  if(lang==='kk'){
-    url='https://openrouter.ai/api/v1/audio/transcriptions';
-    headers['Content-Type']='application/json';
-    body=JSON.stringify({model:'elevenlabs/scribe-v2',language:'kk',input_audio:{data:audio.toString('base64'),format:'wav'}});
-  }else{
-    url='https://api.x.ai/v1/stt';
-    body=new FormData();
-    body.set('model','grok-voice-transcribe-2.0');
-    body.set('language','ru');
-    body.set('format','true');
-    body.append('keyterm','Кокшетау');
-    body.append('keyterm','Астана');
-    body.set('file',new Blob([audio],{type:'audio/wav'}),'question.wav');
-  }
+  const url='https://api.x.ai/v1/stt';
+  const body=new FormData();
+  body.set('model','grok-voice-transcribe-2.0');
+  body.set('language',lang);
+  if(lang==='ru')body.set('format','true');
+  body.append('keyterm',lang==='kk'?'Көкшетау':'Кокшетау');
+  body.append('keyterm','Астана');
+  body.set('file',new Blob([audio],{type:'audio/wav'}),'question.wav');
   const r=await fetch(url,{method:'POST',headers,body,signal,redirect:'error'});
   if(!r.ok)throw Error('transcription');
   const {text}=await r.json();
@@ -45,7 +38,7 @@ module.exports=async(req,res)=>{
   if(pcm.length>maxBytes*4/3 || Number(req.headers['content-length'])>maxBytes*4/3+128)return fail(413,'length');
   const samples=Buffer.from(pcm,'base64');
   if(samples.length<rate*.6||samples.length%2||samples.toString('base64')!==pcm)return fail(400,'audio');
-  const key=lang==='kk'?process.env.OPENROUTER_API_KEY:process.env.XAI_API_KEY;
+  const key=process.env.XAI_API_KEY;
   if(!key)return fail(503,'offline');
   try{
     if(!await allowed(req,'stt'))return fail(429,'limit');

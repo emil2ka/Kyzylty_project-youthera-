@@ -1,8 +1,14 @@
 {
-  "name": "Сколько остаётся. Кокшетау",
-  "short_name": "Сколько остаётся",
+  "name": "Yearline · Кокшетау и Астана",
+  "short_name": "Yearline",
+  "id": "./",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0f5c4d"
+  "background_color": "#f4f6f8",
+  "theme_color": "#f4f6f8",
+  "icons": [
+    {"src": "assets/app-192.png", "sizes":"192x192","type":"image/png"},
+    {"src": "assets/app-512.png", "sizes":"512x512","type":"image/png"}
+  ]
 }

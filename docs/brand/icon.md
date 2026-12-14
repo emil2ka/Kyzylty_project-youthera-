@@ -1,0 +1,7 @@
+# Значок Yearline
+
+Оригинал создан встроенным ImageGen. Для сайта подготовлены PNG-копии в размерах 32, 96, 180, 192 и 512 пикселей. Бирюзовый цвет соответствует Кокшетау, коралловый — Астане. Две линии образуют букву Y.
+
+## Запрос
+
+Use case: logo-brand. Create a stunning bespoke polished app icon for Yearline, a career and life simulator where one path splits into two futures. Square 1:1 full bleed opaque background from edge to edge, deep midnight ink navy almost black with a subtle satin shine. No outer rounded border, no margin, no rounded square, no mockup. Exactly one instantly legible, chunky, softly rounded Y-shaped sculptural monogram centered and filling 70% of the square. The visual trick is that it is made of two wide smooth folded glass ribbons converging seamlessly into the single vertical stem of a capital Y. One arm is luminous turquoise mint sea glass and one arm is radiant tangerine coral glass. The weighty rounded shapes softly overlap with subtle translucent depth, with bright thin polished glints and beautiful caustic light at their intersection. Straight-on orthographic studio render. Very simple bold iconic silhouette that reads at 32 pixels. Tactile, luxurious, soft dimensional liquid glass like premium iOS app artwork. No extra elements or type, no decorative sparkles, no gradients in corners, no scenery or tiny details, no copy, no lettering other than the sculpted Y.

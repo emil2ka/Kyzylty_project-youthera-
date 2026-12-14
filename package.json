@@ -1,0 +1,12 @@
+{
+  "name": "yearline-youthera",
+  "private": true,
+  "scripts": {
+    "test": "node tests/tests.js && node tests/simulation.js",
+    "test:browser": "node tests/browser.js",
+    "release": "node scripts/release.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

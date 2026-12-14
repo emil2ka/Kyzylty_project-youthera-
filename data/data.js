@@ -25,8 +25,8 @@ var DATA = {
   // paths — 3 шага «что дальше» в Кокшетау. Названия организаций проверить перед сдачей!
   professions: [
     {
-      id: 'nurse', icon: '🩺',
-      name: { ru: 'Медсестра / медбрат', kk: 'Мейірбике' },
+      id: 'nurse', icon: 'stethoscope',
+      name: { ru: 'Медсестра / медбрат', kk: 'Мейіргер' },
       salary: {
         kokshetau: { value: 200000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
         astana: { value: 300000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true }
@@ -38,8 +38,8 @@ var DATA = {
       ]
     },
     {
-      id: 'teacher', icon: '📚',
-      name: { ru: 'Учитель', kk: 'Мұғалім' },
+      id: 'teacher', icon: 'book-open',
+      name: { ru: 'Учитель математики', kk: 'Математика мұғалімі' },
       salary: {
         kokshetau: { value: 250000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz / enbek.kz', n: 0, vacancies: null, test: true },
         astana: { value: 320000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz / enbek.kz', n: 0, vacancies: null, test: true }
@@ -51,7 +51,7 @@ var DATA = {
       ]
     },
     {
-      id: 'electrician', icon: '⚡',
+      id: 'electrician', icon: 'zap',
       name: { ru: 'Электрик', kk: 'Электрик' },
       salary: {
         kokshetau: { value: 230000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
@@ -64,7 +64,7 @@ var DATA = {
       ]
     },
     {
-      id: 'welder', icon: '🔥',
+      id: 'welder', icon: 'flame',
       name: { ru: 'Сварщик', kk: 'Дәнекерлеуші' },
       salary: {
         kokshetau: { value: 250000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
@@ -77,11 +77,11 @@ var DATA = {
       ]
     },
     {
-      id: 'programmer', icon: '💻',
+      id: 'programmer', icon: 'laptop',
       name: { ru: 'Программист', kk: 'Бағдарламашы' },
       salary: {
-        kokshetau: { value: 300000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
-        astana: { value: 550000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true }
+        kokshetau: { value: 280000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
+        astana: { value: 400000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true }
       },
       paths: [
         { ru: 'Учёба: IT-специальности университета или колледжа в Кокшетау', kk: 'Оқу: Көкшетаудағы университет не колледждің IT мамандықтары' },
@@ -90,7 +90,7 @@ var DATA = {
       ]
     },
     {
-      id: 'accountant', icon: '🧮',
+      id: 'accountant', icon: 'calculator',
       name: { ru: 'Бухгалтер', kk: 'Бухгалтер' },
       salary: {
         kokshetau: { value: 220000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
@@ -103,7 +103,7 @@ var DATA = {
       ]
     },
     {
-      id: 'cook', icon: '🍳',
+      id: 'cook', icon: 'chef-hat',
       name: { ru: 'Повар', kk: 'Аспаз' },
       salary: {
         kokshetau: { value: 180000, date: '2026-12-13', source: 'ТЕСТ — заменить срезом hh.kz', n: 0, vacancies: null, test: true },
@@ -116,7 +116,7 @@ var DATA = {
       ]
     },
     {
-      id: 'police', icon: '🛡️',
+      id: 'police', icon: 'shield-check',
       name: { ru: 'Полицейский', kk: 'Полиция қызметкері' },
       salary: {
         kokshetau: { value: 250000, date: '2026-12-13', source: 'ТЕСТ — заменить (открытые данные / разговор со специалистом)', n: 0, vacancies: null, test: true },
@@ -128,16 +128,7 @@ var DATA = {
         { ru: 'Чем занимаешься: охрана порядка, помощь людям, расследования', kk: 'Не істейсің: тәртіп сақтау, адамдарға көмек, тергеу' }
       ]
     }
-  ],
-
-  // Запись на разговор. Пока formUrl пустой — сайт в демо-режиме: показывает заявку, но никуда её не отправляет.
-  // Для пилота: сделать Google Форму с 4 вопросами (профессия, класс, школа, время), взять «предзаполненную ссылку»
-  // и вставить сюда, заменив ответы на {profession} {grade} {school} {time}.
-  booking: {
-    formUrl: '',
-    coordinator: { ru: 'координатор пилота (школа / молодёжный центр) — указать', kk: 'пилот үйлестірушісі (мектеп / жастар орталығы) — көрсету керек' },
-    complaints: '' // контакт для жалоб, например ссылка на Telegram координатора
-  }
+  ]
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA;

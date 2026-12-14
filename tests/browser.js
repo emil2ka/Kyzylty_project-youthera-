@@ -1,0 +1,168 @@
+// End-to-end smoke tests on installed Chrome. No requests to external providers.
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const http=require('node:http');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const careers=require('../data/careers.js');
+const root=path.resolve(process.env.APP_ROOT||path.join(__dirname,'..'));
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
+const errors=[];
+const server=http.createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  const file=url.pathname.slice('/yearline/'.length)||'index.html';
+  try{
+    assert.ok(url.pathname.startsWith('/yearline/')&&!file.includes('..'));
+    const body=await fs.readFile(path.join(root,file));
+    res.writeHead(200,{'Content-Type':mime[path.extname(file)]});res.end(body);
+  }catch{res.writeHead(404);res.end();}
+});
+const value=str=>str.replace(/\s+/g,' ');
+const text=async(p,selector)=>value(await p.locator(selector).first().innerText());
+function observe(p){
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('requestfailed',r=>errors.push(r.url()+r.failure().errorText));
+  p.on('response',r=>{if(r.status()>=400)errors.push([r.url(),r.status()]);});
+  p.setDefaultTimeout(5000);
+}
+async function layout(p,step){
+  const problems=await p.evaluate(()=>{
+    const nodes=[...document.querySelectorAll('button, h1, h2, h3, .number, input, a, .bottomSum, .screenInner')];
+    return nodes.filter(n=>{
+      const box=n.getBoundingClientRect();
+      return box.width>0&&(box.left< -2||box.right>innerWidth+2||n.clientWidth&&n.scrollWidth>n.clientWidth+3 && n.tagName!=='INPUT');
+    }).map(n=>n.className+' '+n.innerText.slice(0,40));
+  });
+  assert.deepEqual(problems,[],`${step} overflow ${JSON.stringify(problems)}`);
+  assert.ok(!/undefined|NaN|\\[object Object\\]/.test(await text(p,'body')));
+}
+async function flow(browser,source,width,height){
+  const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  observe(p);
+  const click=sel=>p.locator(sel+':visible').first().click();
+  const page=n=>click((width>760?'#top nav ':'#dock ')+`[data-page="${n}"]`);
+  const get=sel=>text(p,sel);
+  await p.goto(source);
+  await layout(p,width+' home');
+  assert.equal(await get('.scene.k .number'),'122 000 ₸');
+  await click('[data-split]');
+  assert.equal(await get('.scene.a .number'),'190 000 ₸');
+  assert.match(await get('.resultLine'),/68 000 ₸/);
+  await click('[data-split]');
+  await p.locator('[data-slider]').press('End');
+  assert.equal(await get('.scene.k .number'),'202 000 ₸');
+  await p.locator('[data-slider]').press('Home');
+  await click('.screen [data-page="1"].btn');
+  await layout(p,width+' budget');
+  assert.match(await get('.threshold p'),/372 000 ₸/);
+  assert.match(await get('.threshold p'),/188 000 ₸/);
+  await click('[data-match]');
+  assert.match(await get('.threshold h2'),/поровну/);
+  await click('[data-undo]');
+  await click('[data-mode-a="shared"]');
+  await click('[data-mode-k="shared"]');
+  assert.match(await get('.threshold h2'),/8 000 ₸/);
+  await click('[data-period="y"]');
+  assert.equal(await get('.k .bottomSum .number'),'2 184 000 ₸');
+  await click('[data-period="m"]');
+  await click('[data-reset]');
+  await click('[data-edit="a"]');
+  for(const raw of ['','-4','1e3','100000001']){
+    await p.fill('[name=salary]',raw);
+    assert.ok(await p.isDisabled('#edit [type=submit]'));
+  }
+  await p.fill('[name=salary]','0');
+  await p.fill('[name=rent]','120 000 ₸');
+  await click('#edit [type=submit]');
+  assert.equal(await get('.a .bottomSum .number'),'−130 000 ₸');
+  await click('[data-lang="kk"]');
+  await click('[data-appearance]');
+  assert.equal(await get('.a .bottomSum .number'),'−130 000 ₸');
+  await layout(p,width+' kk budget');
+  await click('[data-jobs]');
+  await click('#modal [data-job="3"]');
+  assert.match(await get('.pageTitle .jobButton'),/Электрик/);
+  await page(2);
+  await layout(p,width+' practice');
+  for(let i=0;i<careers.length;i++){
+    await click(`.skillGrid [data-job="${i}"]`);
+    await click(`[data-answer="${(careers[i].answer+1)%3}"]`);
+    assert.equal(await p.locator('.feedback.wrong').count(),1);
+    await click(`[data-answer="${careers[i].answer}"]`);
+    assert.equal(await p.locator('.feedback.right').count(),1);
+    await layout(p,`${width} kk ${careers[i].id}`);
+  }
+  await click('.skillGrid [data-job="0"]');
+  await page(3);
+  await layout(p,width+' route');
+  assert.equal(await p.locator('a[href="tel:+77162901035"]').count(),1);
+  assert.equal(await p.locator('a[href="tel:+77162721112"]').count(),1);
+  await p.fill('#own','<img src=x> | тест');
+  await click('[data-person="1"]');
+  await click('[data-lang="ru"]');
+  assert.equal(await p.inputValue('#own'),'<img src=x> | тест');
+  assert.equal(await p.locator('#letter img').count(),0);
+  for(const sel of ['[data-saveletter]','[data-saveplan]']){
+    const [download]=await Promise.all([p.waitForEvent('download'),click(sel)]);
+    const content=await fs.readFile(await download.path(),'utf8');
+    assert.ok(content.includes('<img src=x> | тест'));
+    if(sel==='[data-saveplan]')assert.ok(content.includes('https://shokan.edu.kz/ru/'));
+  }
+  await click('[data-reminder]');
+  const [calendar]=await Promise.all([p.waitForEvent('download'),click('#remind button')]);
+  assert.match(await fs.readFile(await calendar.path(),'utf8'),/BEGIN:VCALENDAR/);
+  await p.goBack();
+  assert.equal(await p.locator('.task').count(),1);
+  await p.reload();
+  assert.equal(await p.locator('.skillGrid .done').count(),8);
+  assert.ok(!await p.evaluate(()=>JSON.stringify(localStorage).includes('src=x')));
+  await page(0);
+  await click('#top [data-prizes]');
+  assert.equal(await p.locator('.reward.done').count(),11);
+  await p.keyboard.press('Escape');
+  await p.close();
+  console.log('OK ·',width,height,'· обе локали, задания, бюджеты, форма, файлы и прогресс');
+}
+async function test(){
+  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
+  try{
+    const local=pathToFileURL(path.join(root,'index.html')).href;
+    for(const [w,h] of [[390,844],[1366,768]])await flow(browser,local,w,h);
+    const p=await browser.newPage({reducedMotion:'reduce'});
+    observe(p);
+    await p.goto(local);
+    for(const width of [320,360,600,761,820,1024,1280,1440,1920]){
+      await p.setViewportSize({width,height:width<=360?568:900});
+      for(const lang of ['ru','kk']){
+        await p.click(`[data-lang="${lang}"]`);
+        for(let n=0;n<=3;n++){
+          await p.locator((width>760?'#top nav ':'#dock ')+`[data-page="${n}"]`).click();
+          await layout(p,`${width} ${lang} page ${n}`);
+        }
+      }
+    }
+    await p.close();
+    console.log('OK · ширины от 320 до 1920 px');
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const remote=`http://127.0.0.1:${server.address().port}/yearline/`;
+    const context=await browser.newContext();
+    const offline=await context.newPage();
+    observe(offline);
+    await offline.goto(remote);
+    await offline.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await offline.goto(remote+'index.html?source=offline#budget');
+    await offline.click('[data-lang="kk"]');
+    assert.equal(await text(offline,'.k .bottomSum .number'),'122 000 ₸');
+    await offline.click('#top nav [data-page="3"]');
+    await offline.waitForFunction(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0));
+    await offline.reload();
+    assert.equal(await offline.locator('#own').count(),1);
+    assert.equal(await offline.evaluate(()=>[...document.images].filter(i=>!i.naturalWidth).length),0);
+    await context.close();
+    assert.deepEqual(errors,[]);
+    console.log('OK · офлайн из подкаталога, без ошибок загрузки и JavaScript');
+  }finally{server.close();await browser.close();}
+}
+test().catch(e=>{console.error(e,errors);process.exitCode=1;});

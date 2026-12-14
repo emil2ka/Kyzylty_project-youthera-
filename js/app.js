@@ -52,7 +52,17 @@ const rolePair = () => current().id==='nurse'?[2,3]:current().id==='programmer'?
 const people = ['Айгерим|Айгерім','Данияр','Гульнара|Гүлнар','Алия|Әлия','Ерлан','Сабина'];
 const navItems=()=>[['compass',t('Обзор|Шолу')],['wallet',t('Бюджет|Бюджет')],['strategy',t('Проба|Сынақ')],['map-trifold',t('Маршрут|Бағыт')]];
 const nav = () => navItems().map(([ic,text],i)=>button(`page="${i}"`,`${icon(ic)}<span>${text}</span>`,'navItem',i===state.page?'aria-current="page"':'')).join('');
-const brand = () => `<img src="assets/app-96.png" alt="">Yearline`;
+const brand = () => yearlineMark(state.year)+'Yearline';
+const introEffects = new Set();
+function syncMark(){
+  for(const effect of introEffects)effect.cancel();
+  introEffects.clear();
+  document.querySelectorAll('.ylMark').forEach(mark=>{
+    mark.querySelectorAll('path').forEach((part,i)=>{
+      part.setAttribute('fill',i+1===(state.year||5)?'var(--teal)':'currentColor');
+    });
+  });
+}
 const rewardKeys = () => ['year','budget',...careers.map(c=>c.id),'plan'];
 function header(){
   const kk = state.lang==='kk';
@@ -472,6 +482,7 @@ function go(page,historyChange=false){
 }
 function moveYear(n,auto=false){
   state.year=n;
+  syncMark();
   if(!auto||n===5)stop();
   if(!auto&&n===5)award('year');
   const slider=$('[data-slider]');
@@ -591,6 +602,17 @@ modal.addEventListener('click',e=>{
 window.addEventListener('popstate',()=>go(Math.max(0,pages.indexOf(location.hash.slice(1))),true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer){stop();draw();}});
 draw();
+// Одна волна по пяти годам при первом открытии. Выбор года прерывает её.
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  document.querySelectorAll('.brand .ylMark').forEach(mark=>{
+    mark.querySelectorAll('path').forEach((part,i)=>{
+      const effect=part.animate([{fill:'currentColor'}, {fill:'var(--teal)',offset:.38}, {fill:i===4?'var(--teal)':'currentColor'}],
+        {duration:490,delay:i*265,fill:'backwards',easing:'ease-in-out'});
+      introEffects.add(effect);
+      effect.onfinish=()=>introEffects.delete(effect);
+    });
+  });
+}
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&window.isSecureContext){
   navigator.serviceWorker.register('./sw.js').catch(()=>toast(t('Офлайн-режим недоступен|Офлайн режим қолжетімсіз')));
 }

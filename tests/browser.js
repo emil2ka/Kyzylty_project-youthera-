@@ -46,6 +46,13 @@ async function flow(browser,source,width,height){
   await p.goto(source);
   await layout(p,width+' home');
   assert.equal(await get('.scene.k .number'),'122 000 ₸');
+  const mark=p.locator('#top .brand .ylMark');
+  assert.equal(await mark.locator('path').count(),5);
+  assert.equal(await mark.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+  for(const n of [1,2,3,4,5,0]){
+    await p.locator('[data-slider]').fill(String(n));
+    assert.equal(await mark.evaluate(el=>[...el.children].findIndex(path=>path.getAttribute('fill')==='var(--teal)')+1),n||5);
+  }
   await click('[data-split]');
   assert.equal(await get('.scene.a .number'),'190 000 ₸');
   assert.match(await get('.resultLine'),/68 000 ₸/);

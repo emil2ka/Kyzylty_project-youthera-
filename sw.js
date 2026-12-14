@@ -1,10 +1,10 @@
 // One offline set per installation path, including GitHub Pages subdirectories.
 const scope=self.registration.scope;
 const prefix='yearline:'+scope+':';
-const version=prefix+'2026.12.14.1';
+const version=prefix+'2026.12.14.2';
 const files=[
   './','index.html','style.css','manifest.json','data/data.js','data/careers.js',
-  'js/app.js','js/i18n.js','js/icons.js','js/calc.js','assets/photo/hand.webp','assets/cities.webp',
+  'js/app.js','js/mark.js','js/i18n.js','js/icons.js','js/calc.js','assets/photo/hand.webp','assets/cities.webp',
   'assets/fonts/fonts.css',
   ...['inter','inter-tight'].flatMap(font=>['latin','cyrillic','cyrillic-ext'].map(set=>`assets/fonts/${font}-${set}-wght-normal.woff2`)),
   ...[32,96,180,192,512].map(size=>`assets/app-${size}.png`),

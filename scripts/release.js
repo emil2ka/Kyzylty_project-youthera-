@@ -15,9 +15,8 @@ const licenses=['assets/Phosphor-LICENSE.txt','assets/fonts/inter-LICENSE','asse
 fs.mkdirSync(dist,{recursive:true});
 const zip=path.join(dist,'Yearline-site.zip');
 if(fs.existsSync(zip))fs.unlinkSync(zip);
-execFileSync('zip',['-q','-X',zip,...cached,'sw.js',...licenses],{cwd:root});
+execFileSync('zip',['-q','-X',zip,...cached,'sw.js','assets/yearline.svg',...licenses],{cwd:root});
 const assets=Object.fromEntries(cached.filter(f=>f.endsWith('.png')&&!f.startsWith('assets/app-')).map(f=>[f,inline(f)]));
-assets['assets/app-96.png']=inline('assets/app-96.png');
 const scripts=[];
 const html=read('index.html')
   .replace(/\s*<link rel="manifest".*?>/,'')
@@ -30,7 +29,6 @@ const html=read('index.html')
     let js=read(file);
     if(file==='js/app.js'){
       js='const imageData='+JSON.stringify(assets)+';\n'+js
-        .replaceAll('src="assets/app-96.png"', 'src="${imageData[\'assets/app-96.png\']}"')
         .replace('src="assets/icons/${n}.png"', 'src="${imageData[`assets/icons/${n}.png`]}"')
         .replace(/src="assets\/people\/(.+?)-256.png"/,'src="${imageData[`assets/people/$1-256.png`]}"')
         .replace("if('serviceWorker' in navigator", "if(false && 'serviceWorker' in navigator");

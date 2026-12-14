@@ -187,6 +187,57 @@ async function mentorFlow(browser,url,width,height,kk=false){
   console.log('OK · Ерлан, аренда, ручной ввод, диалог и маршрут',width,height,kk?'kk':'ru');
 }
 
+async function dictationFlow(browser,remote){
+  const p=await browser.newPage({viewport:{width:390,height:844}});
+  observe(p);
+  const click=key=>p.locator(`[data-call="${key}"]:visible`).first().click();
+  // Supply a synthetic tone through a real MediaStream. No hardware permissions.
+  await p.addInitScript(()=>{
+    window.streams=[];
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+      if(window.deny)throw new DOMException('no','NotAllowedError');
+      const tone=new AudioContext(),osc=tone.createOscillator(),dest=tone.createMediaStreamDestination();
+      osc.connect(dest);osc.start();
+      window.streams.push(dest.stream);
+      return dest.stream;
+    }});
+  });
+  let sent=0;
+  await p.route('**/api/transcribe',route=>{
+    ++sent;
+    const json=route.request().postDataJSON();
+    assert.equal(json.lang,'ru');
+    const audio=Buffer.from(json.pcm,'base64');
+    assert.ok(audio.length>9600&&audio.length<=576000);
+    assert.ok(audio.some(n=>n!==0));
+    return route.fulfill({json:{text:'Проверка голоса'}});
+  });
+  await p.goto(remote+'#erlan');
+  await click('mic');
+  assert.equal(await p.evaluate(()=>streams.length),0);
+  await click('record');
+  await p.waitForSelector('.capturing');
+  await p.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('17'));
+  await click('mic');
+  await p.waitForSelector('#askErlan');
+  assert.equal(await p.inputValue('#askErlan'),'Проверка голоса');
+  assert.equal(await p.evaluate(()=>streams[0].getAudioTracks()[0].readyState),'ended');
+  assert.equal(await p.evaluate(()=>JSON.stringify(localStorage).includes('Проверка голоса')),false);
+  await p.click('.callPane [data-call=dismiss]');
+  await click('mic');await click('record');
+  await p.waitForSelector('.capturing');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(()=>streams[1].getAudioTracks()[0].readyState),'ended');
+  await p.evaluate(()=>window.deny=true);
+  await click('mic');await click('record');
+  await p.waitForSelector('.chatNotice:not(:empty)');
+  assert.match(await text(p,'.chatNotice'),/Нет доступа/);
+  assert.equal(await p.inputValue('#askErlan'),'Проверка голоса');
+  assert.equal(sent,1);
+  await p.close();
+  console.log('OK · Голос, остановка записи, отмена без передачи, отказ в доступе');
+}
+
 async function test(){
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
   try{
@@ -209,6 +260,7 @@ async function test(){
     console.log('OK · ширины от 320 до 1920 px');
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const remote=`http://127.0.0.1:${server.address().port}/yearline/`;
+    await dictationFlow(browser,remote);
     await mentorFlow(browser,remote,1366,768);
     await mentorFlow(browser,remote,390,844,true);
     const context=await browser.newContext();

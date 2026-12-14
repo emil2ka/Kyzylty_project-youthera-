@@ -2,7 +2,7 @@
   "framework": null,
   "buildCommand": null,
   "outputDirectory": ".",
-  "functions": {"api/mentor.js":{"maxDuration":50}},
+  "functions": {"api/mentor.js":{"maxDuration":50},"api/transcribe.js":{"maxDuration":30}},
   "headers": [
     {"source": "/(.*)", "headers": [
       {"key":"Referrer-Policy","value":"no-referrer"},

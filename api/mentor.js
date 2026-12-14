@@ -1,25 +1,7 @@
 'use strict';
-const {createHmac}=require('node:crypto');
+const {validOrigin,allowed}=require('./_limits');
 const careers=require('../data/careers.js');
-const limits=new Map();
 const contacts=/@|(?:\d[\s()+.-]*){7}|(?:https?:|www\.|t\.me\/)|\.(?:kz|ru|com|org|net)\b/iu;
-function permit(key,max){
-  const now=Date.now();
-  if(limits.size>1000)for(const [k,v] of limits)if(v.expiry<now)limits.delete(k);
-  let counter=limits.get(key);
-  if(!counter||counter.expiry<now)limits.set(key,counter={n:0,expiry:now+3600000});
-  return ++counter.n<=max;
-}
-async function allowed(req){
-  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||req.socket?.remoteAddress||'local').split(',')[0];
-  const id=createHmac('sha256',process.env.OPENROUTER_API_KEY).update(ip).digest('hex');
-  if(!permit(id,10)||!permit('global',60))return false;
-  const {SUPABASE_URL:url,SUPABASE_SECRET_KEY:key}=process.env;
-  if(!url||!key)return true;
-  const r=await fetch(url+'/rest/v1/rpc/yearline_turn',{method:'POST',redirect:'error',
-    headers:{apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{}),'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(3500)});
-  return r.ok&&(await r.json())===true;
-}
 async function post(url,key,body,ms){
   const response=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(ms),
     headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -30,8 +12,7 @@ module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   const fail=(n,code)=>res.status(n).json({error:code});
   if(req.method!=='POST')return fail(405,'method');
-  if(!req.headers.host||req.headers.origin!=='https://'+req.headers.host||req.headers['x-yearline']!=='mentor'||
-    !/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return fail(403,'origin');
+  if(!validOrigin(req,'mentor'))return fail(403,'origin');
   const {lang,question,career,voice,previous='',reply=''}=req.body||{};
   const job=careers.find(c=>c.id===career);
   if(!job||!['ru','kk'].includes(lang)||typeof voice!=='boolean'||typeof question!=='string'||typeof previous!=='string'||typeof reply!=='string'||

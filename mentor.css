@@ -14,7 +14,7 @@
 .studio,.studioShade,.portrait,.studio canvas{position:absolute;pointer-events:none}
 .studio{width:clamp(177.68dvh,100vw,209dvh);aspect-ratio:1672/941;left:var(--axis);translate:-37.8% 0;top:0;z-index:-2}
 .portrait{width:100%;height:100%;inset:0}
-.studio canvas{left:29.30622%;width:17.3445%;top:15.94049%;height:35.06907%}
+.studio canvas{left:0;top:0;width:71.77034%;height:100%}
 .studioShade{inset:0;z-index:-1;background:linear-gradient(0deg,#00163177,transparent 38%)}
 .frost{background:#fff9;backdrop-filter:blur(24px) saturate(1.25);-webkit-backdrop-filter:blur(24px) saturate(1.25);border:1px solid #ffffff96;box-shadow:0 4px 15px #1c243918,inset 0 1px 2px #fffe}
 .callHead{position:absolute;top:max(2.84dvh,env(safe-area-inset-top));left:var(--edge);right:var(--edge);display:flex;align-items:center;gap:1.22vw}
@@ -98,7 +98,7 @@
 @media(max-width:900px),(max-aspect-ratio:6/5),(max-height:540px){
  #call{--axis:50%;--edge:4.5vw;--head:clamp(42px,10.2vw,56px);--barH:clamp(70px,9.9dvh,108px);--foot:max(4.1dvh,var(--safe));--base:clamp(16px,2dvh,21px);background:linear-gradient(#e1cec0,#f1ded5 18%,#bdaca1 35%,#09224c 76%,#0a1e40)}
  .studio{width:auto;height:72.4%;top:15.35%;translate:-37.45% 0}
- .portrait{mask-image:linear-gradient(0deg,transparent,#000 11%,#000 95%,transparent);-webkit-mask-image:linear-gradient(0deg,transparent,#000 11%,#000 95%,transparent)}
+ .studio{mask-image:linear-gradient(0deg,transparent,#000 11%,#000 95%,transparent);-webkit-mask-image:linear-gradient(0deg,transparent,#000 11%,#000 95%,transparent)}
  .studioShade{background:linear-gradient(0deg,#031839b8,transparent 38%)}
  .callHead{top:max(5.2dvh,calc(env(safe-area-inset-top) + 5px));gap:0}
  .callHead .brand{margin:auto;font-size:clamp(21px,2.56dvh,33px);gap:.32em}
@@ -136,7 +136,7 @@
 }
 @media(max-height:540px) and (orientation:landscape){
  .studio{width:max(100vw,177.7dvh);height:auto;top:0}
- .portrait{mask-image:none;-webkit-mask-image:none}
+ .studio{mask-image:none;-webkit-mask-image:none}
  .badgeMentor{left:var(--edge);translate:0 0;top:76px;font-size:13px}
  .callHead .brand{margin:0 auto 0 12px}
  .callHead{top:12px}
@@ -151,3 +151,121 @@
 .installInfo{display:grid;gap:16px;padding-top:20px}
 .installInfo ol{display:grid;gap:14px;margin:0;padding-left:1.4em}
 .installInfo li::marker{font-weight:700;color:var(--jade)}
+.callPane details summary{cursor:pointer;font-size:.95em;font-weight:620}
+.callPane details p{margin:.7em 0}
+.capturing .soundWave i{animation:none;transform:scaleY(var(--level));transition:transform 70ms}
+.budgetCareer{display:none}
+.camera{position:absolute;inset:0;overflow:hidden;isolation:isolate;z-index:-1;pointer-events:none}
+@media(min-width:901px) and (aspect-ratio > 6/5) and (min-height:541px){
+ #call{
+  --cw:min(91vw,1280px);--inset:calc((100vw - var(--cw))/2);--head:42px;
+  --column:calc(var(--cw) * .624);--axis:calc(var(--inset) + var(--column) / 2);
+  --contentTop:clamp(78px,10.8dvh,108px);--rowH:min(790px,calc(100dvh - var(--contentTop) - 4dvh));
+  --rowY:calc(var(--contentTop) + max(0px,(100dvh - var(--contentTop) - var(--rowH) - 5dvh)/3));
+  --rowBottom:calc(100dvh - var(--rowY) - var(--rowH));--controls:clamp(78px,11.3dvh,98px);
+  --base:16px;--gap:clamp(10px,1.8dvh,18px);background:var(--bg);color:var(--ink);color-scheme:inherit;
+ }
+ .callHead{inset:0 var(--inset) auto;height:var(--contentTop);gap:10px}
+ .callHead .brand{font:800 24px/1.1 var(--tight);gap:9px;margin-left:6px;letter-spacing:-.038em}
+ .callHead .brand .ylMark{width:29px;height:29px}
+ [data-theme=dark] .callHead .brand .ylMark path:not(:last-child){fill:var(--ink)}
+ .callHead .brand .ylMark path:last-child{fill:var(--teal)}
+ .callHead .frost,.moneyPane,.callPane,.callControls,.badgeMentor{
+  background:var(--paper);box-shadow:var(--shadow);border:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+ }
+ .callHead .icon{width:21px;height:21px}
+ .callHead [data-call=menu] .icon{width:26px}
+ .badgeMentor{left:50%;top:calc(var(--contentTop)/2);translate:-50% -50%;padding:0;display:flex;gap:12px;align-items:center;background:none;box-shadow:none}
+ .badgeMentor strong{font-size:20px;letter-spacing:-.028em}
+ .badgeMentor span{font-size:13px;font-weight:640;background:var(--mint);color:var(--jade);margin:0;padding:7px 12px;border-radius:25px}
+ .badgeMentor i{background:var(--teal);box-shadow:none}
+ .camera{left:var(--inset);top:var(--rowY);width:var(--column);height:calc(var(--rowH) - var(--controls) + 1px);border-radius:28px 28px 0 0;background:#122c50;container-type:size}
+ .studio{left:50%;height:100%;width:auto;translate:-37.8% 0}
+ .studioShade{background:linear-gradient(0deg,#021531c9,transparent 39%)}
+ .captionArea{bottom:calc(var(--rowBottom) + var(--controls) + clamp(20px,4dvh,45px));width:calc(var(--column) - 40px)}
+ #caption{font-size:clamp(20px,1.73vw,29px);max-width:21em;line-height:1.2}
+ #voiceStatus:not(:empty){font-size:14px}
+ .soundWave{height:42px;gap:4px;margin-bottom:5px}
+ .soundWave i{width:3px}
+ .callControls{width:var(--column);height:var(--controls);bottom:var(--rowBottom);border-radius:0 0 28px 28px;gap:clamp(5px,.95vw,16px);justify-content:center;padding:0 18px}
+ .callControls button{width:auto;aspect-ratio:auto;height:46px;display:flex;justify-content:center;gap:7px;box-shadow:none;padding:0 min(1.35vw,22px);background:var(--soft);color:var(--ink);border-radius:40px}
+ .callControls button:after{content:attr(data-label);font-size:14px;letter-spacing:-.02em;font-weight:650;white-space:nowrap}
+ .callControls button .icon,.callControls .hangup .icon{width:21px;height:21px;filter:none}
+ .callControls button:hover,.callHead button:hover,.moneyHeading button:hover{background:var(--hover)}
+ .callControls .hangup,.callControls .hangup:hover,.recording .callControls [data-call=mic]{color:white;background:#de3a40}
+ .callControls button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+ .moneyPane,.callPane{
+  width:calc(var(--cw) - var(--column) - 20px);height:var(--rowH);max-height:var(--rowH);right:var(--inset);top:var(--rowY);
+  border-radius:28px;padding:clamp(18px,1.85vw,28px);overflow:auto;gap:var(--gap);font-size:clamp(15px,1.21vw,18px);
+ }
+ .moneyHeading{margin:0;min-height:36px}
+ .moneyHeading h2{font-size:clamp(25px,2.05vw,32px);letter-spacing:-.038em}
+ .moneyHeading button{color:var(--ink);background:var(--soft);width:36px;height:36px}
+ .moneyHeading .icon{width:20px;height:20px}
+ .moneyHeading .paneClose .icon{width:17px;height:17px}
+ .budgetCareer{display:block;font-size:14px;font-weight:600;margin-top:-4px}
+ .amountHint{margin:0;color:var(--muted);font-size:14px}
+ .mentorCities{min-height:180px}
+ .mentorCity{border-radius:20px;box-shadow:none;gap:6px;padding-inline:18px;color:#101722}
+ .mentorCity b{font-size:clamp(16px,1.38vw,21px);letter-spacing:-.015em}
+ .mentorCity .number{font-family:var(--tight);font-size:clamp(26px,2.24vw,36px);line-height:1.1;letter-spacing:-.035em}
+ .mentorCity .number.large{font-size:1.29em}
+ .mentorCity:before{background-size:auto 200%;background-position:right var(--y)}
+ .mentorCity:after{background:linear-gradient(92deg,#def6ef 2%,#def6efed 29%,#def6ef00 74%)}
+ .mentorCity.a:after{background:linear-gradient(92deg,#ffebdf 2%,#ffebdfed 29%,#ffebdf00 74%)}
+ .rentSwitch{border-color:var(--line);padding:var(--gap) 0 4px}
+ .rentSwitch button{font-size:15px;font-weight:610;min-height:30px}
+ .rentSwitch i{background:var(--hover)}
+ .rentSwitch .undoRent{font-size:13px;color:var(--jade)}
+ .callPrimary{border-radius:28px;font-size:15px;background:var(--ink);color:var(--paper);box-shadow:none;margin:0;min-height:48px}
+ .callPane{z-index:2;gap:16px;line-height:1.38;font-size:16px}
+ .callPane:not([data-kind=chat]){height:auto}
+ .callPane p,#mentorForm label{color:var(--muted)}
+ .messages div{background:var(--soft)}
+ .messages .mine{color:var(--paper);background:var(--ink)}
+ .sheetRow{border-color:var(--line)}
+ .quickQs button{background:var(--mint);color:var(--jade)}
+ #mentorForm input{background:var(--paper);color:var(--ink);border-color:var(--line)}
+ .callPane .chatNotice{color:var(--jade)}
+ .sheetOpen .dimmer{left:calc(var(--inset) + var(--column) + 2px);background:transparent}
+}
+@media(min-width:901px) and (max-width:1130px) and (aspect-ratio > 6/5) and (min-height:541px){
+ .callControls button{gap:5px;padding:0 10px}
+ .callControls button:after{font-size:13px}
+ .callControls button .icon{width:19px;height:19px}
+ .mentorCity:before{background-size:100% 200%}
+}
+@media(min-width:901px) and (aspect-ratio > 6/5) and (min-height:541px) and (max-height:680px){
+ .moneyPane,.callPane{padding:17px;gap:9px}
+ .rentSwitch{padding:7px 0 0;margin:0}
+ .rentSwitch .undoRent{margin:0}
+ .captionArea{bottom:calc(var(--rowBottom) + var(--controls) + 12px)}
+ .soundWave{margin:0;height:32px}
+}
+/* Keep the 37.8% camera axis covered when the viewport is unusually wide. */
+.studio{aspect-ratio:1672/941}
+@media(min-width:901px) and (aspect-ratio > 6/5) and (min-height:541px){
+ .camera .studio{height:max(100%,74.7cqw);width:auto}
+ .rentSwitch [aria-checked=false] i{background:#a5adbb}
+ .callPane[data-kind=mic] details{color:var(--ink)}
+}
+@media(max-width:900px),(max-aspect-ratio:6/5),(max-height:540px){
+ .studio{height:max(72.4%,75.3vw);width:auto}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .studio{height:max(100%,64vw);width:auto;left:44%}
+}
+@media(min-width:761px) and ((max-width:900px) or (max-aspect-ratio:6/5) or (max-height:540px)){
+ .callHead .frost,.moneyPane,.budgetTrigger,.callPane,.callControls,.callControls button{
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper);color:var(--ink);box-shadow:var(--shadow);border:0;
+ }
+ .callControls button{background:var(--soft);box-shadow:none}
+ .callControls .icon{filter:none}
+ .callControls .hangup,.recording .callControls [data-call=mic]{background:#de3a40;color:#fff}
+ .mentorCity{color:#101722}
+ .callPane p,.moneyPane .amountHint,#mentorForm label{color:var(--muted)}
+ .callPane .sheetRow,.rentSwitch{border-color:var(--line)}
+ .callPane .messages div:not(.mine),.moneyHeading .paneClose{color:var(--ink);background:var(--soft)}
+ .moneyPane .undoRent{color:var(--jade)}
+ .callPane input{color:#101722}
+}

@@ -30,8 +30,10 @@
     const titleText=t('Ерлан · Программист|Ерлан · Бағдарламашы');
     const wave=[8,20,33,15,11,29,51,33,20,12,27,38,20,8];
     root.innerHTML=`
-      <div class="studio"><img class="portrait" alt="" draggable="false"><canvas width="580" height="660" aria-hidden="true"></canvas></div>
+      <div class="camera">
+      <div class="studio"><img class="portrait" alt="" draggable="false"><canvas width="1200" height="941" aria-hidden="true"></canvas></div>
       <div class="studioShade"></div>
+      </div>
       <header class="callHead">
         ${control('end','caret-left',closeName,'frost')}
         <div class="brand">${yearlineMark(0,'#0d182a','#008e83')}Yearline</div>
@@ -54,18 +56,23 @@
       <aside class="moneyPane frost"></aside>
       <section class="callPane frost" hidden></section>
       <div class="sr" id="spoken" aria-live="polite"></div>`;
+    const dockLabels={
+      mic:t('Микрофон|Микрофон'),chat:t('Диалог|Әңгіме'),sound:t('Звук|Дыбыс'),end:t('Завершить|Аяқтау')
+    };
+    for(const el of root.querySelectorAll('.callControls button'))el.dataset.label=dockLabels[el.dataset.call];
     if(!root.requestFullscreen)$c('[data-call=full]').hidden=true;
     const caption=$c('#caption'),status=$c('#voiceStatus'),panel=$c('.callPane'),budgetPane=$c('.moneyPane'),dimmer=$c('.dimmer');
     const portrait=$c('.portrait');
     portrait.src=asset('studio.webp');
     const geo={talking:false,listening:false,letter:''};
-    const dispose=mountFace($c('canvas'),portrait,()=>geo);
+    const dispose=mountFace($c('canvas'),portrait,()=>{geo.waiting=root.classList.contains('waiting');return geo});
     const hideBtn=control('dismiss','x','Закрыть|Жабу','paneClose');
     function updateBudget(){
       const s=calc(),shared=s.a.mode==='shared';
       const rent=shared?'solo':'shared';
       budgetPane.innerHTML=`
         <div class="moneyHeading"><h2>${t('Мой бюджет|Бюджетім')}</h2>${control('choose','faders-horizontal','Настройки бюджета|Бюджетті баптау')}${hideBtn}</div>
+        <div class="budgetCareer">${title()} · ${year(state.year)}</div>
         <div class="amountHint">${t('Остаток в месяц · пример|Айлық қалдық · мысал')}</div>
         <div class="mentorCities">${['k','a'].map(c=>action('edit-'+c,`<b><i></i>${city(c)}</b>${sum(left(s,c))}`,'mentorCity '+c,aria(city(c)+' · '+money(left(s,c))))).join('')}</div>
         <div class="rentSwitch">
@@ -152,7 +159,7 @@
     function stopVoice(){
       cancelAnimationFrame(animation);clearTimeout(reader);
       player.pause();player.onended=player.onerror=null;
-      voice=null;geo.talking=false;geo.letter='';
+      voice=null;geo.talking=false;geo.letter='';geo.stress=0;geo.progress=0;
       root.classList.remove('speaking');
     }
     function interrupt(){
@@ -163,7 +170,10 @@
       }
       geo.listening=false;
       $c('[data-call=mic]').setAttribute('aria-label',t(micName));
-      root.classList.remove('recording','waiting');
+      $c('[data-call=mic]').dataset.label=dockLabels.mic;
+      $c('[data-call=mic]').title=t(micName);
+      $c('[data-call=mic]').innerHTML=icon('microphone');
+      root.classList.remove('recording','waiting','capturing');
       if(caption.dataset.transient){
         delete caption.dataset.transient;
         display(part);
@@ -184,6 +194,9 @@
       const i=voice.times?.findIndex(pair=>pair[1]>=now)??-1;
       const position=i>=0?i:Math.floor(now/(player.duration||1)*voice.text.length);
       geo.letter=voice.chars?.[position]||voice.text[position]||'';
+      geo.progress=now;
+      const interval=voice.times?.[i];
+      geo.stress=interval&&/[ауеэяоұіәөыи]/iu.test(geo.letter)?Math.min(1,(interval[1]-interval[0])*10):0;
       const next=queue.findIndex(item=>position<item.end);
       if(next!==part&&next>=0)display(next);
       animation=requestAnimationFrame(tick);
@@ -195,7 +208,7 @@
       $c('#spoken').textContent=reply.text;
       queue=[];
       let total=0,chunk='';
-      for(const word of reply.text.split(/(?<=\s)/u)){
+      for(const word of reply.text.match(/\S+\s*/gu)||[]){
         if(chunk&&(chunk.length+word.length>62||chunk.length>27&&/[.!?]\s$/.test(chunk))){
           queue.push({text:chunk.trim(),end:total});chunk='';
         }
@@ -270,17 +283,65 @@
       }finally{clearTimeout(timeout)}
     }
     const nativeSpeech=window.webkit?.messageHandlers?.yearlineSpeech;
+    const systemSpeech=nativeSpeech||window.SpeechRecognition||window.webkitSpeechRecognition;
     function mic(){
       if(recognizer){recognizer.stop();return}
       interrupt();
-      const supported=nativeSpeech||window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!supported){chat(true,t('Диктуй с клавиатуры или напиши вопрос.|Пернетақтада дауыспен айт немесе жаз.'));return}
+      const cloud=YearlineDictation.supported();
+      if(!cloud&&!systemSpeech){chat(true,t('Диктуй с клавиатуры или напиши вопрос.|Пернетақтада дауыспен айт немесе жаз.'));return}
       sheet(t('Голосовой вопрос|Дауыспен сұрау'),`
-        <p>${t('Устройство может передать голос службе распознавания. Не называй личные данные. Перед отправкой ты проверишь текст.|Құрылғы дауысыңды тану қызметіне беруі мүмкін. Жеке деректерді айтпа. Жібермес бұрын мәтінді тексересің.')}</p>
-        ${action('record',icon('microphone')+t('Начать диктовку|Айта бастау'),'callPrimary')}
+        ${cloud?`<p>${t('До 18 секунд. После остановки запись через Yearline получит xAI для распознавания на русском. Не называй личные данные. Перед отправкой Ерлану проверь текст.|18 секундқа дейін. Жазуды тоқтатқанда аудио Yearline мен OpenRouter арқылы ElevenLabs-қа қазақша мәтінге айналдыру үшін жіберіледі. Жеке деректерді айтпа. Ерланға жібермес бұрын мәтінді тексер.')}</p>
+          ${action('record',icon('microphone')+t('Начать запись|Жазуды бастау'),'callPrimary')}`:''}
+        ${systemSpeech?`<details${cloud?'':' open'}><summary>${t('Диктовка устройства|Құрылғы арқылы айту')}</summary>
+          <p>${t('Устройство может передать голос своей службе распознавания. Сначала проверь текст.|Құрылғы дауысыңды тану қызметіне беруі мүмкін. Мәтінді тексер.')}</p>
+          ${action('system-record',icon('microphone')+t('Диктовать на устройстве|Құрылғыда айту'),'sheetRow')}</details>`:''}
         ${action('chat',t('Написать вопрос|Сұрақ жазу'),'sheetRow')}`,'mic');
     }
     function record(){
+      dismiss();
+      const errors={
+        permission:'Нет доступа к микрофону. Разреши его в настройках или введи текст.|Микрофонға рұқсат жоқ. Баптаулардан рұқсат бер немесе мәтінді жаз.',
+        silence:'Не удалось разобрать речь. Попробуй ещё раз.|Сөздер анық естілмеді. Қайталап көр.',
+        device:'Микрофон недоступен. Попробуй диктовку устройства.|Микрофон қолжетімсіз. Құрылғы арқылы айтып көр.',
+        service:'Распознавание недоступно. Попробуй диктовку устройства или введи текст.|Дауыс тану қолжетімсіз. Құрылғы арқылы айт немесе мәтінді жаз.',
+        limit:'Лимит записи исчерпан. Попробуй диктовку устройства или введи текст.|Жазу шегіне жеттің. Құрылғы арқылы айт немесе мәтінді жаз.'
+      };
+      const button=$c('[data-call=mic]');
+      let phaseBefore;
+      const rec=YearlineDictation.create(state.lang,{
+        progress(phase,seconds,level){
+          if(recognizer!==rec)return;
+          const listening=phase==='recording';
+          if(listening){
+            root.style.setProperty('--level',.14+level*1.4);
+            const remaining=t(`Осталось ${seconds} с · нажми для остановки|Қалғаны ${seconds} с · тоқтату үшін бас`);
+            if(status.textContent!==remaining)status.textContent=remaining;
+          }else status.textContent='';
+          if(phase===phaseBefore)return;
+          phaseBefore=phase;
+          root.classList.toggle('recording',listening);
+          root.classList.toggle('waiting',phase==='transcribing');
+          root.classList.toggle('capturing',listening);
+          geo.listening=listening;
+          caption.dataset.transient='1';
+          caption.textContent=phase==='permission'?t('Ожидаю доступ к микрофону…|Микрофонға рұқсат күтіп тұрмын…'):
+            listening?t('Слушаю тебя|Сені тыңдап тұрмын'):t('Распознаю речь…|Сөзді мәтінге айналдырып жатырмын…');
+          const label=listening?'Остановить и распознать|Тоқтату және тану':'Отмена|Бас тарту';
+          button.dataset.label=listening?t('Готово|Дайын'):t('Отмена|Бас тарту');
+          button.title=t(label);button.setAttribute('aria-label',button.title);
+          button.innerHTML=icon(listening?'stop':'x');
+        },
+        done({text,error,truncated}){
+          if(recognizer!==rec)return;
+          recognizer=null;interrupt();
+          if(error==='cancelled')return;
+          if(text)draft=text.slice(0,280);
+          chat(false,error?t(errors[error]||errors.service):truncated?t('Оставлены первые 280 символов. Проверь вопрос.|Алғашқы 280 таңба қалды. Сұрақты тексер.'):t('Проверь текст и нажми отправить.|Мәтінді тексер де, жібер.'));
+        }
+      });
+      recognizer=rec;rec.start();
+    }
+    function systemRecord(){
       dismiss();
       const rec=nativeSpeech?{
         start:()=>{
@@ -347,7 +408,7 @@
     window.visualViewport?.addEventListener('resize',resize);
     modal.addEventListener('close',onEdit);
     compact.addEventListener('change',dismiss);
-    session={leave,dismiss,interrupt,root};
+    session={leave,dismiss,interrupt,root,get recording(){return !!recognizer}};
     root.addEventListener('submit',event=>{
       event.preventDefault();
       if(event.target.id==='mentorForm')ask($c('#askErlan').value.trim());
@@ -367,6 +428,7 @@
         case 'sound':
           muted=!muted;
           el.innerHTML=icon(muted?'speaker-slash':'speaker-high');
+          el.dataset.label=muted?t('Без звука|Дыбыссыз'):dockLabels.sound;
           el.title=muted?t('Включить звук|Дыбысты қосу'):t('Выключить звук|Дыбысты өшіру');
           el.setAttribute('aria-label',el.title);el.setAttribute('aria-pressed',String(muted));
           if(muted&&voice){stopVoice();readText()}
@@ -374,6 +436,7 @@
           break;
         case 'mic':mic();break;
         case 'record':record();break;
+        case 'system-record':systemRecord();break;
         case 'menu':interrupt();menu();break;
         case 'chat':interrupt();chat(true);break;
         case 'example':local(first,'first');break;
@@ -402,7 +465,8 @@
   document.addEventListener('keydown',e=>{
     if(!session||modal.open)return;
     if(e.key==='Escape'){
-      if(session.root.matches('.budgetOpen,.sheetOpen'))session.dismiss();
+      if(session.recording)session.interrupt();
+      else if(session.root.matches('.budgetOpen,.sheetOpen'))session.dismiss();
       else session.leave();
     }
   });
